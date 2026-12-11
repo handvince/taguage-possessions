@@ -195,7 +195,10 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
   <!-- MATCH -->
   <section class="view" id="v-match">
     <div class="scrollv">
-      <h2>Match</h2>
+      <h2>Mes matchs</h2>
+      <div class="pl" id="hist"></div>
+      <button class="btn pri" id="newM">+ Nouveau match</button>
+      <h2 style="margin-top:18px">Match ouvert</h2>
       <div class="card">
         <label class="f" for="mTitle">Titre du match</label>
         <input id="mTitle" placeholder="ex. FRA-ESP Euro 2026 J3">
@@ -215,8 +218,13 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
         <label class="muted" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="xMk" style="width:22px;height:22px" checked> Ajouter les temps forts et coups francs comme marqueurs dans Dartfish</label>
         <button class="btn pri" id="xDf">CSV Dartfish</button>
         <button class="btn" id="xXl">CSV Excel</button>
-        <button class="btn" id="xJs">Sauvegarde du match (.json)</button>
-        <label class="btn" style="display:flex;align-items:center;justify-content:center;background:var(--s2);border-radius:14px;cursor:pointer">Ouvrir une sauvegarde<input type="file" id="xIn" accept=".json,application/json" style="display:none"></label>
+      </div>
+      <h3>Sauvegarde et transfert</h3>
+      <div class="card">
+        <p class="muted" style="margin:0">Les matchs restent sur cet appareil, dans l'appli. Pour une copie de sécurité ou pour les passer sur un autre iPhone / iPad, crée un fichier puis importe-le de l'autre côté.</p>
+        <button class="btn" id="xAll">Sauvegarder tous les matchs (.json)</button>
+        <button class="btn" id="xJs">Sauvegarder ce match seulement (.json)</button>
+        <label class="btn" style="display:flex;align-items:center;justify-content:center;background:var(--s2);border-radius:14px;cursor:pointer">Importer une sauvegarde<input type="file" id="xIn" accept=".json,application/json" style="display:none"></label>
       </div>
       <h3>Mode d'emploi</h3>
       <div class="card help">
@@ -232,11 +240,11 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
         <p><b>Calculs</b> : TF1 = premier temps fort. CF = premier coup franc après TF1. TF2 = premier temps fort après ce coup franc. Pour toutes les possessions : début→TF1 et TF1→fin. Pour MB et ER avec coup franc : début→TF1, TF1→CF, CF→TF2, TF2→fin. Les autres temps forts et coups francs restent dans l'export.</p>
         <p><b>Rapport PDF</b> : onglet Synthèse › « Rapport PDF ». Il reprend les filtres choisis (équipe, type, période) et se partage par WhatsApp, mail ou AirDrop.</p>
         <p><b>Dartfish</b> : place la vidéo au coup d'envoi de la 1re mi-temps et importe le CSV depuis ce repère.</p>
-        <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et le match en cours est gardé sur l'iPhone.</p>
+        <p><b>Mes matchs</b> : chaque match est gardé automatiquement sur l'appareil. « + Nouveau match » en crée un autre sans effacer le précédent. Touche un match pour voir sa synthèse, le rouvrir, l'exporter ou le supprimer. Les matchs ne passent pas d'un appareil à l'autre tout seuls : utilise « Sauvegarder tous les matchs » puis « Importer » sur l'autre appareil.</p>
+        <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et les matchs restent sur l'appareil.</p>
       </div>
       <button class="btn" id="demo">Charger le match test</button>
-      <button class="btn dan" id="reset">Nouveau match (efface les tags)</button>
-      <p class="muted" style="text-align:center">Taguage possessions · v1.3</p>
+      <p class="muted" style="text-align:center">Taguage possessions · v1.4</p>
     </div>
   </section>
 
@@ -259,11 +267,19 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAL=['#2f74ff','#0b3d91','#14b8c4','#1fa463','#ffd23f','#ff8a3d','#e5383b','#ec4899','#8b5cf6','#8b5a2b','#f2f4f8','#2a2a30'];
 const blank=()=>({v:1,match:{title:'',a:{name:'',ab:'',col:'#2f74ff'},b:{name:'',ab:'',col:'#e5383b'},half:30,ot:5},
-  clock:{per:1,run:false,base:0,at:0,kick:null,started:{}},poss:[],seq:0});
+  clock:{per:1,run:false,base:0,at:0,kick:null,started:{}},poss:[],seq:0,mid:newId(),created:Date.now()});
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let S; try{S=JSON.parse(localStorage.getItem(LS))}catch(e){} if(!S||S.v!==1)S=blank();
+if(!S.mid){S.mid=newId();S.created=S.clock.kick||Date.now();}
 if(!S.match.a.col)S.match.a.col='#2f74ff';if(!S.match.b.col)S.match.b.col='#e5383b';
 let undo=[], view='tag', lf='all', sf='all', sfT='both', sfY='all';
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+/* historique : base intégrée (IndexedDB), un enregistrement par match */
+let idb=null;try{idb=new Promise((ok,ko)=>{const r=indexedDB.open('tagposs',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'mid'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});idb.catch(()=>{});}catch(e){}
+const tx=(mode,fn)=>idb?idb.then(db=>new Promise((ok,ko)=>{const t=db.transaction('m',mode),r=fn(t.objectStore('m'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error);})):Promise.reject();
+const dbAll=()=>tx('readonly',s=>s.getAll()), dbPut=m=>tx('readwrite',s=>s.put(m)), dbDel=id=>tx('readwrite',s=>s.delete(id));
+const worth=m=>m.poss.length>0;
+let hT;const archive=()=>{clearTimeout(hT);if(!worth(S))return Promise.resolve();S.upd=Date.now();return dbPut(JSON.parse(JSON.stringify(S))).catch(()=>{});};
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}clearTimeout(hT);hT=setTimeout(archive,1500);};
 const ab=t=>(S.match[t].ab||S.match[t].name.slice(0,3).toUpperCase()||t.toUpperCase());
 const nm=t=>(S.match[t].name||S.match[t].ab||'Équipe '+t.toUpperCase());
 const lum=h=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
@@ -499,8 +515,48 @@ function deliver(name,text,type,blob){
 $('#xDf').onclick=()=>{if(open())toast('Possession en cours non exportée');deliver(fname('.csv'),csvDartfish(),'text/csv')};
 $('#xXl').onclick=()=>deliver(fname(' Excel.csv'),csvExcel(),'text/csv');
 $('#xJs').onclick=()=>deliver(fname('.json'),JSON.stringify(S,null,1),'application/json');
-$('#xIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const n=JSON.parse(t);if(n.v!==1||!Array.isArray(n.poss))throw 0;
-  ask('Remplacer le match en cours ?','Le match affiché sera remplacé par la sauvegarde.','Remplacer',()=>{S=n;undo=[];save();fillMatch();render();toast('Sauvegarde chargée')});}catch(er){toast('Fichier non reconnu')}});e.target.value=''};
+$('#xAll').onclick=async()=>{await archive();let L=[];try{L=await dbAll();}catch(e){}if(!L.length){toast('Aucun match à sauvegarder');return;}
+  deliver('Possessions - tous les matchs '+new Date().toLocaleDateString('fr-FR').replace(/\//g,'-')+'.json',JSON.stringify({app:'tagposs',kind:'all',v:1,date:new Date().toISOString(),matches:L}),'application/json');};
+const fixM=n=>{if(n.v!==1||!Array.isArray(n.poss))throw 0;if(!n.mid)n.mid=newId();if(!n.created)n.created=n.clock?.kick||Date.now();if(!n.match.a.col)n.match.a.col='#2f74ff';if(!n.match.b.col)n.match.b.col='#e5383b';return n;};
+$('#xIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(async t=>{
+  let L;try{const n=JSON.parse(t);L=(n.kind==='all'?n.matches:[n]).map(fixM);}catch(er){toast('Fichier non reconnu');return;}
+  await archive();let ok=0;for(const m of L){if(m.mid===S.mid){S=m;save();fillMatch();render();}try{await dbPut(m);ok++;}catch(er){}}
+  if(!ok&&L.length===1){S=L[0];undo=[];save();fillMatch();render();toast('Match importé');return;}
+  toast(ok+' match'+(ok>1?'s':'')+' importé'+(ok>1?'s':''));renderHist();});e.target.value=''};
+async function renderHist(){
+  const el=$('#hist');let L=[];
+  try{await archive();L=await dbAll();}catch(e){el.innerHTML='<p class="muted">Historique indisponible dans ce navigateur. Utilise les sauvegardes .json.</p>';return;}
+  if(!L.some(m=>m.mid===S.mid))L.push(S);
+  L.sort((a,b)=>(b.created||0)-(a.created||0));
+  el.innerHTML=L.map(m=>{const cur=m.mid===S.mid,a=m.match.a,b=m.match.b,t=m.match.title||(!m.poss.length&&!a.name&&!b.name?'Nouveau match (vide)':(a.name||'Équipe A')+' - '+(b.name||'Équipe B'));
+    return `<button class="pi" data-m="${esc(m.mid)}"><span class="c" style="background:linear-gradient(${esc(a.col)} 50%,${esc(b.col)} 50%)"></span>
+    <span><b>${esc(t)}</b>${cur?' <span class="muted">· ouvert</span>':''}<br><span class="muted num">${new Date(m.created||0).toLocaleDateString('fr-FR')} · ${m.poss.length} possessions</span></span>
+    <span class="muted">›</span></button>`}).join('');
+  el.onclick=e=>{const bt=e.target.closest('[data-m]');if(!bt)return;const m=L.find(x=>x.mid===bt.dataset.m);if(m)histSheet(m);};
+}
+function openM(m){S=JSON.parse(JSON.stringify(m));undo=[];try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}fillMatch();render();}
+function histSheet(m){
+  const cur=m.mid===S.mid,t=m.match.title||(m.match.a.name+' - '+m.match.b.name);
+  sheet(`<h2>${esc(t)}</h2><p class="muted">${new Date(m.created||0).toLocaleDateString('fr-FR')} · ${m.poss.length} possessions${cur?' · match ouvert':''}</p>
+  <button class="btn pri" data-x="syn">Voir la synthèse</button>
+  <button class="btn" data-x="tag">${cur?'Continuer le taguage':'Ouvrir pour taguer ou corriger'}</button>
+  <button class="btn" data-x="exp">Exporter (CSV, PDF…)</button>
+  <button class="btn dan" data-x="del">Supprimer ce match</button>
+  <button class="btn" data-x="no">Fermer</button>`,async e=>{
+    const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;close();
+    if(x==='no')return;
+    if(x==='del'){ask('Supprimer ce match ?','Il sera effacé de cet appareil. Cette action est définitive.','Supprimer',async()=>{
+      clearTimeout(hT);try{await dbDel(m.mid);}catch(er){}
+      if(cur){const k=S.match;S=blank();S.match={...k,title:''};undo=[];try{localStorage.setItem(LS,JSON.stringify(S))}catch(er){}fillMatch();render();}
+      renderHist();toast('Match supprimé');});return;}
+    if(!cur){if(S.clock.run){toast('Mets d\'abord le chrono en PAUSE');return;}await archive();openM(m);}
+    if(x==='syn'){sfT='both';sfY='all';sf='all';$('nav [data-v=syn]').click();}
+    else if(x==='tag')$('nav [data-v=tag]').click();
+    else {renderHist();$('#xDf').scrollIntoView({behavior:'smooth',block:'center'});}
+  });
+}
+$('#newM').onclick=()=>{if(S.clock.run){toast('Mets d\'abord le chrono en PAUSE');return;}
+  ask('Nouveau match ?','Le match ouvert reste dans « Mes matchs ». Les noms et couleurs des équipes sont repris, tu peux les changer.','Créer',async()=>{await archive();const k=S.match;S=blank();S.match={...k,title:''};undo=[];save();fillMatch();render();renderHist();toast('Nouveau match prêt');});};
 
 /* ---- rapport PDF ---- */
 function buildPdf(){
@@ -652,8 +708,7 @@ function demo(){
   N.clock.per=2;N.clock.base=60*60000;N.clock.run=false;
   return N;
 }
-$('#demo').onclick=()=>ask('Charger le match test ?','Le match en cours sur l\'iPhone sera remplacé. Exporte-le avant si besoin.','Charger',()=>{S=demo();undo=[];save();fillMatch();render();$('nav [data-v=list]').click();toast('Match test chargé : '+S.poss.length+' possessions');});
-$('#reset').onclick=()=>ask('Nouveau match ?','Tous les tags et le chrono seront effacés. Les noms des équipes sont gardés. Pense à exporter avant.','Effacer',()=>{const m=S.match;S=blank();S.match={...m,title:''};undo=[];save();fillMatch();render();});
+$('#demo').onclick=()=>ask('Charger le match test ?','Il est ajouté à « Mes matchs ». Le match ouvert y reste aussi.','Charger',async()=>{await archive();S=demo();undo=[];save();fillMatch();render();$('nav [data-v=list]').click();toast('Match test chargé : '+S.poss.length+' possessions');});
 
 /* ---- événements ---- */
 $('#go').onclick=go;$('#endPer').onclick=endPer;$('#time').onclick=askTime;
@@ -663,12 +718,12 @@ $('#tA').onclick=()=>startPoss('a');$('#tB').onclick=()=>startPoss('b');
 $$('.ty').forEach(b=>b.onclick=()=>setType(b.dataset.ty));
 $('#bTF').onclick=()=>addEv('TF');$('#bCF').onclick=()=>addEv('CF');
 $('#bUndo').onclick=doUndo;
-$$('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));render();});
+$$('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));render();if(view==='match')renderHist();$$('.view.on .scrollv').forEach(x=>x.scrollTop=0);});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 /* écran allumé pendant le match */
 let wl=null;const lock=async()=>{try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null);}}catch(e){}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();render();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();render();}else archive();});
 document.addEventListener('touchend',lock,{once:true});
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{});}
