@@ -240,24 +240,26 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
       </div>
       <h3>Mode d'emploi</h3>
       <div class="card help">
-        <p><b>Avant le match</b> : renseigne le titre et les deux équipes ici. Sur l'onglet Taguer, touche <b>▶ Coup d'envoi</b> au coup d'envoi de chaque mi-temps.</p>
+        <p><b>Avant le match</b> : « + Nouveau match » en haut de cet onglet, puis renseigne le titre, les deux équipes, leurs abréviations et leurs couleurs. Sur l'onglet Taguer, touche <b>▶ COUP D'ENVOI</b> au coup d'envoi de chaque mi-temps.</p>
+        <p><b>Taguer</b>, dans l'ordre des touchers :</p>
         <ul>
-          <li><b>Équipe (gros boutons en haut)</b> : début de possession de cette équipe. La possession précédente se termine au même instant.</li>
+          <li><b>Équipe (gros boutons)</b> : début de possession de cette équipe. La possession précédente se termine au même instant (perte de balle, but, tir…). À la fin d'une mi-temps, « Fin MT » termine la dernière possession.</li>
           <li><b>CA, MB, ER, Rien</b> : type d'utilisation du ballon. Sans toucher, la possession compte en « Rien ». Un nouveau toucher remplace le précédent.</li>
           <li><b>TEMPS FORT</b> et <b>COUP FRANC</b> : autant de fois que nécessaire pendant la possession.</li>
-          <li><b>Fin de possession</b> : touche l'autre équipe (perte de balle, but, tir…). À la fin d'une mi-temps, « Fin MT » termine la dernière possession.</li>
-          <li><b>↶ Annuler</b> : efface la dernière action. Onglet Liste : touche une possession pour la corriger.</li>
+          <li><b>↶ Annuler le dernier toucher</b> : efface la dernière action (équipe, type, temps fort, coup franc ou exclusion). Le bouton <b>?</b> rappelle le rôle de la barre.</li>
         </ul>
-        <p><b>Exclusions</b> : touche « 2' » de l'équipe sanctionnée (carton rouge compris). Le décompte de 2:00 suit le chrono de jeu (il s'arrête avec PAUSE). Deux touchers = deux joueurs exclus en même temps. Chaque possession prend le rapport numérique qui a duré le plus longtemps (marqué « excl » dans la liste si une exclusion a commencé ou fini pendant la possession ; titre en rouge en cas d'inégalité numérique), vu du côté de l'équipe qui attaque. Pour supprimer une exclusion : ↶ Annuler, ou onglet Liste.</p>
-        <p><b>Chrono</b> : PAUSE à chaque arrêt de jeu (temps mort, blessure). −5 / −1 / +1 / +5 s pour recaler, ou touche le chrono pour saisir le temps exact. <b>Fin MT</b> clôt la mi-temps et prépare la suivante. Les durées sont calculées en temps de jeu (pauses retirées). La position Dartfish suit le temps réel depuis le premier coup d'envoi, comme la vidéo.</p>
+        <p><b>Chrono</b> : PAUSE à chaque arrêt de jeu (temps mort, blessure). −5 / −1 / +1 / +5 s pour recaler, ou touche le chrono pour saisir le temps exact et changer de période. <b>Fin MT</b> clôt la mi-temps et prépare la suivante. Les durées sont calculées en temps de jeu (pauses retirées). La position Dartfish suit le temps réel depuis le premier coup d'envoi, comme la vidéo.</p>
+        <p><b>Exclusions</b> : touche « 2' » de l'équipe sanctionnée (carton rouge compris). Le décompte de 2:00 s'affiche sur le bouton et suit le chrono de jeu (il s'arrête avec PAUSE). Deux touchers = deux joueurs exclus en même temps. La barre de possession affiche le rapport numérique en direct (ex. 6c5 · Supériorité), vu du côté de l'équipe qui attaque. Chaque possession prend le rapport numérique qui a duré le plus longtemps.</p>
         <p><b>Calculs</b> : TF1 = premier temps fort. CF = premier coup franc après TF1. TF2 = premier temps fort après ce coup franc. Pour toutes les possessions : début→TF1 et TF1→fin. Pour MB et ER avec coup franc : début→TF1, TF1→CF, CF→TF2, TF2→fin. Les autres temps forts et coups francs restent dans l'export.</p>
-        <p><b>Rapport PDF</b> : onglet Synthèse › « Rapport PDF ». Il reprend les filtres choisis (équipe, type, période) et se partage par WhatsApp, mail ou AirDrop.</p>
-        <p><b>Dartfish</b> : place la vidéo au coup d'envoi de la 1re mi-temps et importe le CSV depuis ce repère.</p>
-        <p><b>Mes matchs</b> : chaque match est gardé automatiquement sur l'appareil. « + Nouveau match » en crée un autre sans effacer le précédent. Touche un match pour voir sa synthèse, le rouvrir, l'exporter ou le supprimer. Les matchs ne passent pas d'un appareil à l'autre tout seuls : utilise « Sauvegarder tous les matchs » puis « Importer » sur l'autre appareil.</p>
-        <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et les matchs restent sur l'appareil.</p>
+        <p><b>Liste</b> : chaque possession a un identifiant unique (P001, P002…), repris dans les CSV, et une barre colorée début→TF1 / TF1→CF / CF→TF2 / →fin, à la même échelle pour toutes. Titre en rouge = possession en inégalité numérique, « (excl) » = une exclusion a commencé ou fini pendant la possession. Touche une possession pour changer son type ou son équipe, supprimer un temps fort ou un coup franc, ou la supprimer. Les exclusions sont en haut de la liste : touche-en une pour la supprimer.</p>
+        <p><b>Synthèse</b> : filtres par équipe, type d'utilisation, rapport numérique (égalité, supériorité, infériorité) et période. Le tableau donne les moyennes de temps et la répartition des possessions ; les barres par type montrent les temps moyens. <b>Rapport PDF</b> reprend les filtres choisis et se partage par WhatsApp, mail ou AirDrop.</p>
+        <p><b>Exports</b> (cet onglet) : CSV Dartfish (une ligne par possession et par exclusion, plus en option les temps forts et coups francs comme marqueurs) et CSV Excel (une ligne par possession). Dans Dartfish, place la vidéo au coup d'envoi de la 1re mi-temps et importe le CSV depuis ce repère.</p>
+        <p><b>Mes matchs</b> : chaque match est gardé automatiquement sur l'appareil. Touche un match pour voir sa synthèse, le rouvrir, l'exporter ou le supprimer. Les matchs ne passent pas d'un appareil à l'autre tout seuls : « Sauvegarder tous les matchs », puis « Importer une sauvegarde » sur l'autre appareil. Fais une sauvegarde de temps en temps : supprimer l'icône de l'appli efface ses matchs.</p>
+        <p><b>Match test</b> : le bouton ci-dessous ajoute un match complet à « Mes matchs ». P001 à P012 montrent les cas de taguage, P013 à P028 les cas d'exclusion.</p>
+        <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne.</p>
       </div>
       <button class="btn" id="demo">Charger le match test</button>
-      <p class="muted" style="text-align:center">Taguage possessions · v1.6</p>
+      <p class="muted" style="text-align:center">Taguage possessions · v1.7</p>
     </div>
   </section>
 
@@ -796,7 +798,7 @@ let wl=null;const lock=async()=>{try{if('wakeLock' in navigator&&!wl){wl=await n
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();render();}else archive();});
 document.addEventListener('touchend',lock,{once:true});
 
-if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});}
 
 fillMatch();render();setInterval(tick,200);
 if(!S.poss.length&&!S.match.a.name&&!S.match.b.name){$('nav [data-v=match]').click();toast('Commence par renseigner le match');}
