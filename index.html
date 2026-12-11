@@ -91,8 +91,10 @@ h3{font-size:16px;margin:14px 0 6px;font-weight:800}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
 .muted{color:var(--mute);font-size:13px;font-weight:500}
 .pl{display:flex;flex-direction:column;gap:6px}
-.pi{display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:center;background:var(--s1);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.pi{display:grid;grid-template-columns:8px 1fr 76px;gap:10px;align-items:center;background:var(--s1);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
 .pi .c{align-self:stretch;border-radius:4px}
+.lb{position:relative;display:flex;height:12px;margin-top:6px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.04)}
+.lb i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;opacity:.9}
 .pi b{font-weight:800}
 .chips{display:flex;gap:6px;flex-wrap:wrap;flex:none}
 .chip{height:38px;padding:0 14px;font-size:14px;background:var(--s1);border:1px solid var(--line)}
@@ -179,6 +181,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
   <!-- LISTE -->
   <section class="view" id="v-list">
     <h2>Possessions</h2>
+    <div class="leg" style="margin:0"><span><i style="background:var(--g1)"></i>début→TF1</span><span><i style="background:var(--g2)"></i>TF1→CF</span><span><i style="background:var(--g3)"></i>CF→TF2</span><span><i style="background:var(--g4)"></i>→ fin</span></div>
     <div class="chips" id="lf"></div>
     <div class="scrollv"><div class="pl" id="plist"></div></div>
   </section>
@@ -244,7 +247,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
         <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et les matchs restent sur l'appareil.</p>
       </div>
       <button class="btn" id="demo">Charger le match test</button>
-      <p class="muted" style="text-align:center">Taguage possessions · v1.4</p>
+      <p class="muted" style="text-align:center">Taguage possessions · v1.5</p>
     </div>
   </section>
 
@@ -389,11 +392,14 @@ function chips(el,cur,cb,opts){
 function renderList(){
   chips($('#lf'),lf,k=>{lf=k;renderList()});
   const L=S.poss.map((p,i)=>({p,i})).filter(x=>lf==='all'||String(x.p.per)===lf).reverse();
+  const mx=Math.max(20000,...L.map(({p})=>calc(p).tot));
+  const segs=k=>k.tf1==null?[[k.tot,'var(--s2)']]:k.cf1==null?[[k.s_tf1,'var(--g1)'],[k.tf1_fin,'var(--g4)']]:k.tf2==null?[[k.s_tf1,'var(--g1)'],[k.tf1_cf,'var(--g2)'],[k.cf_fin,'var(--g3)']]:[[k.s_tf1,'var(--g1)'],[k.tf1_cf,'var(--g2)'],[k.cf_tf2,'var(--g3)'],[k.tf2_fin,'var(--g4)']];
+  const lbar=(p,k)=>`<div class="lb">${segs(k).map(([v,c])=>`<span style="width:${v/mx*100}%;background:${c}"></span>`).join('')}${p.ev.map(e=>`<i style="left:${(e.m-p.start.m)/mx*100}%;background:var(--${e.k==='TF'?'tf':'cf'})"></i>`).join('')}</div>`;
   $('#plist').innerHTML=L.length?L.map(({p,i})=>{const k=calc(p);
     return `<button class="pi" data-i="${i}"><span class="c" style="background:var(--${p.team})"></span>
     <span><b>${pid(p)} · ${esc(ab(p.team))} · ${TL[k.ty]}</b>${p.type?'':' <span class="muted">(par défaut)</span>'}<br>
-    <span class="muted num">${PL[p.per]} ${fmt(p.start.m)} · TF ${k.nTF} · CF ${k.nCF}${p.end?'':' · en cours'}</span></span>
-    <span class="num" style="font-weight:800">${sec(k.tot)}</span></button>`}).join(''):'<p class="muted">Aucune possession taguée.</p>';
+    <span class="muted num">${PL[p.per]} ${fmt(p.start.m)} · TF ${k.nTF} · CF ${k.nCF}${p.end?'':' · en cours'}</span>${lbar(p,k)}</span>
+    <span class="num" style="font-weight:800;text-align:right">${sec(k.tot)}</span></button>`}).join(''):'<p class="muted">Aucune possession taguée.</p>';
 }
 $('#plist').onclick=e=>{const b=e.target.closest('.pi');if(b)editPoss(+b.dataset.i)};
 
