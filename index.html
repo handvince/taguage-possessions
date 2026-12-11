@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Taguage possessions</title>
+<meta name="claude:search" content="Application de taguage de matchs de handball sur iPhone : on lance un chrono par mi-temps, on touche l'équipe qui a le ballon, le type d'utilisation (contre-attaque, montée de balle, engagement rapide, placé), les temps forts et les coups francs. Elle calcule les temps de possession et produit une synthèse et des exports CSV pour Dartfish et Excel. Interface sombre bleu marine à gros boutons.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Possessions">
+<meta name="theme-color" content="#0a1a33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap">
+<style>
+/* VOICE  : outil de banc, sec et rapide, chiffres d'abord
+   IDEA   : la feuille de match tenue d'une main en tribune
+   PICTURE: la console de taguage elle-même, gros boutons au pouce
+   COLOUR : marine FFHB, bleu équipe A, rouge équipe B, jaune pour les temps forts
+   TYPE   : Poppins (charte FFHB), chiffres tabulaires
+   LAYOUT : chrono en haut, possession en cours, actions, équipes en bas, onglets */
+@font-face{font-family:Poppins;font-weight:600;src:local("Poppins SemiBold"),url(fonts/Poppins-SemiBold.ttf) format("truetype");font-display:swap}
+@font-face{font-family:Poppins;font-weight:800;src:local("Poppins ExtraBold"),url(fonts/Poppins-ExtraBold.ttf) format("truetype");font-display:swap}
+:root{color-scheme:dark;--bg:#0a1a33;--s1:#11284d;--s2:#1a3766;--line:#26477c;--ink:#f3f6fb;--mute:#9db0cf;
+--a:#2f74ff;--b:#e5383b;--tf:#ffd23f;--cf:#ff8a3d;
+--g1:#5cc8ff;--g2:#ffd23f;--g3:#ff8a3d;--g4:#b9c6dc;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Poppins,-apple-system,system-ui,sans-serif;font-weight:600;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;border-radius:14px;background:var(--s2);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--tf);outline-offset:2px}
+button:disabled{opacity:.35}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;-webkit-user-select:text;user-select:text}
+.num{font-variant-numeric:tabular-nums}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--st) + 6px) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+.view{flex:1;display:none;flex-direction:column;gap:8px;overflow:hidden}
+.view.on{display:flex}
+.scrollv{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:16px}
+/* chrono */
+.clock{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.per{height:52px;padding:0 14px;font-weight:800;background:var(--s1);border:1px solid var(--line)}
+#time{font-size:44px;font-weight:800;text-align:center;letter-spacing:.5px;line-height:1}
+#time.paused{color:var(--tf)}
+.adj{display:grid;grid-template-columns:1fr 1fr 3.4fr 1fr 1fr;gap:6px}
+.adj button{height:66px;font-size:17px;background:var(--s1);border:1px solid var(--line)}
+.adj #go{font-weight:800;background:#1fa463;border-color:#1fa463;font-size:21px;letter-spacing:.3px}
+.adj #go.run{background:var(--tf);border-color:var(--tf);color:#1a1300}
+/* possession en cours */
+.cur{border-radius:16px;background:var(--s1);border:2px solid var(--line);padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;min-height:74px}
+.cur.ta{border-color:var(--a)}.cur.tb{border-color:var(--b)}
+.cur .who{font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cur .el{font-size:30px;font-weight:800;text-align:right;line-height:1}
+.cur .tl{grid-column:1/-1;position:relative;height:16px;border-radius:8px;background:var(--s2);overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px}
+.cur .mini{display:flex;gap:6px}
+.mini button{height:40px;padding:0 8px;font-size:14px;background:var(--s2);flex:1}
+.mini #bHelp{flex:0 0 38px;font-weight:800}
+/* actions */
+.acts{flex:1;display:grid;grid-template-rows:1.5fr 1fr 1fr;gap:8px;min-height:0}
+.row{display:grid;gap:8px;min-height:0}
+.r2{grid-template-columns:1fr 1fr}.r4{grid-template-columns:repeat(4,1fr)}
+.big{font-size:22px;font-weight:800;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative}
+.big small{font-size:11px;font-weight:600;color:var(--mute);margin-top:3px}
+#bTF{background:#3a3210;border:2px solid var(--tf);color:var(--tf)}
+#bCF{background:#3b2210;border:2px solid var(--cf);color:var(--cf)}
+.ty.sel{background:var(--ink);color:var(--bg)}
+.ty.sel small{color:#41557a}
+.team{font-size:24px;border:3px solid transparent;padding:4px 8px}
+.team .tnm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team small{color:inherit;opacity:.85;font-size:12px}
+#tA{background:var(--a);color:var(--ai)}#tB{background:var(--b);color:var(--bi)}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.team.has{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset}
+.team.dim{opacity:.5}
+.flash{animation:fl .25s ease-out}
+@keyframes fl{from{filter:brightness(1.8)}to{filter:none}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+
+/* onglets */
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 0 calc(var(--sb) + 6px)}
+nav button{height:48px;background:transparent;color:var(--mute);font-size:14px;border-radius:12px}
+nav button.on{background:var(--s1);color:var(--ink)}
+/* listes, cartes */
+h2{font-size:22px;margin:6px 0 2px;font-weight:800}
+h3{font-size:16px;margin:14px 0 6px;font-weight:800}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
+.muted{color:var(--mute);font-size:13px;font-weight:500}
+.pl{display:flex;flex-direction:column;gap:6px}
+.pi{display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:center;background:var(--s1);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.pi .c{align-self:stretch;border-radius:4px}
+.pi b{font-weight:800}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+.chip{height:38px;padding:0 14px;font-size:14px;background:var(--s1);border:1px solid var(--line)}
+.chip.on{background:var(--ink);color:var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--s1);border-radius:14px;padding:10px 12px;border-top:4px solid var(--a)}
+.kpi.b{border-top-color:var(--b)}
+.kpi .v{font-size:26px;font-weight:800;line-height:1.1}
+.kpi .l{font-size:12px;color:var(--mute);font-weight:500}
+.ts{background:var(--s1);border-radius:16px;padding:12px;margin-top:10px}
+.ts .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ts .hd b{font-size:20px;font-weight:800}
+.bar{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;margin-top:8px}
+.bar .tn{font-size:13px;font-weight:800;text-align:center;border-radius:6px;padding:2px 0}
+.trk{height:26px;display:flex;border-radius:7px;overflow:hidden;background:var(--s2)}
+.trk span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#0a1a33;white-space:nowrap;overflow:hidden}
+.avg{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.avg th,.avg td{white-space:nowrap;padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;font-weight:700}
+.avg td:first-child{white-space:normal;text-align:left;color:var(--mute);font-weight:500}
+.avg .tn{display:inline-block;min-width:52px;text-align:center}
+#v-syn .chips{flex-wrap:nowrap;overflow-x:auto}
+#v-syn .chip{flex:none;height:34px;padding:0 12px}
+.det{font-size:12.5px;color:var(--mute);margin:3px 0 0 52px;font-weight:500}
+.det b{color:var(--ink);font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute);font-weight:500;margin-top:6px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sub{font-size:12px;color:var(--mute);margin:10px 0 0;font-weight:600}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-weight:500}
+.btn{height:48px;padding:0 16px;font-weight:800;width:100%;margin-top:8px}
+.btn.pri{background:var(--a)}.btn.dan{background:#5a1a22;color:#ffb3b8}
+/* fenêtres */
+.ov{position:fixed;inset:0;background:rgba(3,10,22,.72);display:none;align-items:flex-end;justify-content:center;z-index:9;padding:0 0 var(--sb)}
+.ov.on{display:flex}
+.sheet{background:var(--bg);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px;width:min(560px,100%);max-height:88vh;overflow:auto}
+.sheet textarea{width:100%;height:160px;font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--s1);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;-webkit-user-select:text;user-select:text}
+#toast{position:fixed;left:50%;top:calc(var(--st) + 70px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+.help p,.help li{font-size:14px;font-weight:500;line-height:1.5}
+.help b{font-weight:800}
+.help ul{padding-left:18px;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TAGUAGE -->
+  <section class="view on" id="v-tag">
+    <div class="clock">
+      <button class="per" id="per" aria-label="Période">MT1</button>
+      <div id="time" class="num paused">00:00</div>
+      <button class="per" id="endPer">Fin MT</button>
+    </div>
+    <div class="adj">
+      <button data-adj="-5000">−5</button><button data-adj="-1000">−1</button>
+      <button id="go">▶ COUP D'ENVOI</button>
+      <button data-adj="1000">+1</button><button data-adj="5000">+5</button>
+    </div>
+    <div class="cur" id="cur">
+      <div class="who" id="who">Aucune possession</div>
+      <div class="el num" id="el"></div>
+      <div class="tl" id="tl"></div>
+      <div class="mini" style="grid-column:1/-1">
+        <button id="bUndo">↶ Annuler le dernier toucher</button>
+        <button id="bHelp" aria-label="Aide">?</button>
+      </div>
+    </div>
+    <div class="acts">
+      <div class="row r2">
+        <button class="big team" id="tA"><span class="tnm">A</span><small id="cA">0 possession</small></button>
+        <button class="big team" id="tB"><span class="tnm">B</span><small id="cB">0 possession</small></button>
+      </div>
+      <div class="row r4">
+        <button class="big ty" data-ty="CA">CA<small>contre-att.</small></button>
+        <button class="big ty" data-ty="MB">MB<small>montée</small></button>
+        <button class="big ty" data-ty="ER">ER<small>engag. rap.</small></button>
+        <button class="big ty" data-ty="R">Rien<small>placé</small></button>
+      </div>
+      <div class="row r2">
+        <button class="big" id="bTF">TEMPS FORT<small id="nTF">—</small></button>
+        <button class="big" id="bCF">COUP FRANC<small id="nCF">—</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LISTE -->
+  <section class="view" id="v-list">
+    <h2>Possessions</h2>
+    <div class="chips" id="lf"></div>
+    <div class="scrollv"><div class="pl" id="plist"></div></div>
+  </section>
+
+  <!-- SYNTHESE -->
+  <section class="view" id="v-syn">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Synthèse</h2><button class="chip" id="pdf" style="background:var(--a);color:var(--ai);border:0;font-weight:800">Rapport PDF</button></div>
+    <div class="chips" id="sfT"></div>
+    <div class="chips" id="sfY"></div>
+    <div class="chips" id="sf"></div>
+    <div class="scrollv" id="syn"></div>
+  </section>
+
+  <!-- MATCH -->
+  <section class="view" id="v-match">
+    <div class="scrollv">
+      <h2>Match</h2>
+      <div class="card">
+        <label class="f" for="mTitle">Titre du match</label>
+        <input id="mTitle" placeholder="ex. FRA-ESP Euro 2026 J3">
+        <div class="grid2">
+          <div><label class="f" for="aName">Équipe A</label><input id="aName" placeholder="France"></div>
+          <div><label class="f" for="aAb">Abrév. A</label><input id="aAb" maxlength="5" placeholder="FRA"></div>
+          <div><label class="f" for="bName">Équipe B</label><input id="bName" placeholder="Espagne"></div>
+          <div><label class="f" for="bAb">Abrév. B</label><input id="bAb" maxlength="5" placeholder="ESP"></div>
+          <div style="grid-column:1/-1"><label class="f">Couleur équipe A</label><div class="sw" id="swa"></div></div>
+          <div style="grid-column:1/-1"><label class="f">Couleur équipe B</label><div class="sw" id="swb"></div></div>
+          <div><label class="f" for="half">Durée mi-temps (min)</label><input id="half" type="number" inputmode="numeric" min="10" max="40"></div>
+          <div><label class="f" for="ot">Prolongation (min)</label><input id="ot" type="number" inputmode="numeric" min="1" max="10"></div>
+        </div>
+      </div>
+      <h3>Exporter</h3>
+      <div class="card">
+        <label class="muted" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="xMk" style="width:22px;height:22px" checked> Ajouter les temps forts et coups francs comme marqueurs dans Dartfish</label>
+        <button class="btn pri" id="xDf">CSV Dartfish</button>
+        <button class="btn" id="xXl">CSV Excel</button>
+        <button class="btn" id="xJs">Sauvegarde du match (.json)</button>
+        <label class="btn" style="display:flex;align-items:center;justify-content:center;background:var(--s2);border-radius:14px;cursor:pointer">Ouvrir une sauvegarde<input type="file" id="xIn" accept=".json,application/json" style="display:none"></label>
+      </div>
+      <h3>Mode d'emploi</h3>
+      <div class="card help">
+        <p><b>Avant le match</b> : renseigne le titre et les deux équipes ici. Sur l'onglet Taguer, touche <b>▶ Coup d'envoi</b> au coup d'envoi de chaque mi-temps.</p>
+        <ul>
+          <li><b>Équipe (gros boutons en haut)</b> : début de possession de cette équipe. La possession précédente se termine au même instant.</li>
+          <li><b>CA, MB, ER, Rien</b> : type d'utilisation du ballon. Sans toucher, la possession compte en « Rien ». Un nouveau toucher remplace le précédent.</li>
+          <li><b>TEMPS FORT</b> et <b>COUP FRANC</b> : autant de fois que nécessaire pendant la possession.</li>
+          <li><b>Fin de possession</b> : touche l'autre équipe (perte de balle, but, tir…). À la fin d'une mi-temps, « Fin MT » termine la dernière possession.</li>
+          <li><b>↶ Annuler</b> : efface la dernière action. Onglet Liste : touche une possession pour la corriger.</li>
+        </ul>
+        <p><b>Chrono</b> : PAUSE à chaque arrêt de jeu (temps mort, blessure). −5 / −1 / +1 / +5 s pour recaler, ou touche le chrono pour saisir le temps exact. <b>Fin MT</b> clôt la mi-temps et prépare la suivante. Les durées sont calculées en temps de jeu (pauses retirées). La position Dartfish suit le temps réel depuis le premier coup d'envoi, comme la vidéo.</p>
+        <p><b>Calculs</b> : TF1 = premier temps fort. CF = premier coup franc après TF1. TF2 = premier temps fort après ce coup franc. Pour toutes les possessions : début→TF1 et TF1→fin. Pour MB et ER avec coup franc : début→TF1, TF1→CF, CF→TF2, TF2→fin. Les autres temps forts et coups francs restent dans l'export.</p>
+        <p><b>Rapport PDF</b> : onglet Synthèse › « Rapport PDF ». Il reprend les filtres choisis (équipe, type, période) et se partage par WhatsApp, mail ou AirDrop.</p>
+        <p><b>Dartfish</b> : place la vidéo au coup d'envoi de la 1re mi-temps et importe le CSV depuis ce repère.</p>
+        <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et le match en cours est gardé sur l'iPhone.</p>
+      </div>
+      <button class="btn" id="demo">Charger le match test</button>
+      <button class="btn dan" id="reset">Nouveau match (efface les tags)</button>
+      <p class="muted" style="text-align:center">Taguage possessions · v1.3</p>
+    </div>
+  </section>
+
+  <nav>
+    <button data-v="tag" class="on">Taguer</button>
+    <button data-v="list">Liste</button>
+    <button data-v="syn">Synthèse</button>
+    <button data-v="match">Match</button>
+  </nav>
+</div>
+
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script>
+{
+const LS='tagposs-v1', TL={CA:'CA',MB:'MB',ER:'ER',R:'Rien'}, TYPES=['CA','MB','ER','R'], PL={1:'MT1',2:'MT2',3:'P1',4:'P2'};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAL=['#2f74ff','#0b3d91','#14b8c4','#1fa463','#ffd23f','#ff8a3d','#e5383b','#ec4899','#8b5cf6','#8b5a2b','#f2f4f8','#2a2a30'];
+const blank=()=>({v:1,match:{title:'',a:{name:'',ab:'',col:'#2f74ff'},b:{name:'',ab:'',col:'#e5383b'},half:30,ot:5},
+  clock:{per:1,run:false,base:0,at:0,kick:null,started:{}},poss:[],seq:0});
+let S; try{S=JSON.parse(localStorage.getItem(LS))}catch(e){} if(!S||S.v!==1)S=blank();
+if(!S.match.a.col)S.match.a.col='#2f74ff';if(!S.match.b.col)S.match.b.col='#e5383b';
+let undo=[], view='tag', lf='all', sf='all', sfT='both', sfY='all';
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const ab=t=>(S.match[t].ab||S.match[t].name.slice(0,3).toUpperCase()||t.toUpperCase());
+const nm=t=>(S.match[t].name||S.match[t].ab||'Équipe '+t.toUpperCase());
+const lum=h=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+function colors(){const r=document.documentElement.style;['a','b'].forEach(t=>{const c=S.match[t].col;r.setProperty('--'+t,c);r.setProperty('--'+t+'i',lum(c)>.4?'#0a1a33':'#ffffff');});}
+const off=p=>{const H=S.match.half*60000;return p<=2?(p-1)*H:2*H+(p-3)*S.match.ot*60000};
+const mNow=()=>{const c=S.clock;return c.run?c.base+(Date.now()-c.at):c.base};
+const fmt=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const pid=p=>'P'+String(p.id).padStart(3,'0');
+const sec=ms=>ms==null?'—':(ms/1000).toFixed(1).replace('.',',')+' s';
+const open=()=>{const p=S.poss[S.poss.length-1];return p&&!p.end?p:null};
+const snap=()=>{undo.push(JSON.stringify(S.poss));if(undo.length>60)undo.shift()};
+let tt; const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)};
+const flash=el=>{el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')};
+const stamp=()=>({m:mNow(),w:Date.now()});
+
+/* ---- calculs d'une possession ---- */
+function calc(p){
+  const end=p.end||stamp(), S0=p.start.m, E=end.m, ty=p.type||'R';
+  const tf=p.ev.filter(e=>e.k==='TF').map(e=>e.m).sort((a,b)=>a-b);
+  const cf=p.ev.filter(e=>e.k==='CF').map(e=>e.m).sort((a,b)=>a-b);
+  const TF1=tf.length?tf[0]:null;
+  const CF1=TF1!=null?(cf.find(x=>x>=TF1)??null):null;
+  const TF2=CF1!=null?(tf.find(x=>x>CF1)??null):null;
+  const d=x=>Math.max(0,x);
+  return {ty,tot:d(E-S0),tf1:TF1,cf1:CF1,tf2:TF2,nTF:tf.length,nCF:cf.length,
+    s_tf1:TF1!=null?d(TF1-S0):null, tf1_fin:TF1!=null?d(E-TF1):null,
+    tf1_cf:CF1!=null?d(CF1-TF1):null, cf_tf2:TF2!=null?d(TF2-CF1):null,
+    tf2_fin:TF2!=null?d(E-TF2):null, cf_fin:CF1!=null&&TF2==null?d(E-CF1):null};
+}
+
+/* ---- chrono ---- */
+function go(){
+  const c=S.clock;
+  if(c.run){c.base=mNow();c.run=false;toast('PAUSE');}
+  else{
+    if(!c.started[c.per]){c.base=off(c.per);c.started[c.per]=Date.now();if(!c.kick)c.kick=c.started[c.per];toast('Coup d\'envoi '+PL[c.per]);}
+    c.at=Date.now();c.run=true;
+  }
+  save();render();
+}
+function adj(d){const c=S.clock;c.base=Math.max(0,mNow()+d);if(c.run)c.at=Date.now();save();tick();}
+function setTime(ms){const c=S.clock;c.base=Math.max(0,ms);if(c.run)c.at=Date.now();save();tick();}
+function endPer(){
+  ask('Terminer '+PL[S.clock.per]+' ?','La possession en cours se termine et le chrono s\'arrête.','Terminer',()=>{
+    const p=open();if(p){snap();p.end=stamp();}
+    const c=S.clock;c.base=mNow();c.run=false;if(c.per<4)c.per++;
+    save();render();toast('Prêt pour '+PL[c.per]);
+  });
+}
+
+/* ---- taguage ---- */
+function startPoss(t){
+  const c=S.clock;
+  if(!c.started[c.per]){toast('Lance d\'abord le chrono (▶ Coup d\'envoi)');return;}
+  const o=open();
+  if(o&&o.team===t){toast(ab(t)+' a déjà le ballon');return;}
+  snap();const now=stamp();
+  if(o)o.end=now;
+  S.poss.push({id:++S.seq,team:t,per:c.per,type:null,start:now,end:null,ev:[]});
+  save();render();flash($(t==='a'?'#tA':'#tB'));
+}
+function setType(ty){const o=open();if(!o){toast('Touche d\'abord une équipe');return;}snap();o.type=ty;save();render();}
+function addEv(k){const o=open();if(!o){toast('Touche d\'abord une équipe');return;}snap();o.ev.push({k,...stamp()});save();render();flash($(k==='TF'?'#bTF':'#bCF'));}
+function endPoss(){const o=open();if(!o)return;snap();o.end=stamp();save();render();toast('Possession terminée');}
+function doUndo(){if(!undo.length){toast('Rien à annuler');return;}S.poss=JSON.parse(undo.pop());save();render();toast('Annulé');}
+
+/* ---- rendu ---- */
+function tick(){
+  const c=S.clock,t=$('#time');t.textContent=fmt(mNow());t.classList.toggle('paused',!c.run);
+  const o=open();
+  if(o){
+    const k=calc(o);$('#el').textContent=sec(k.tot).replace(' s','');
+    const span=Math.max(k.tot,1);
+    $('#tl').innerHTML=o.ev.map(e=>`<i style="left:${Math.min(99,(e.m-o.start.m)/span*100)}%;background:var(--${e.k==='TF'?'tf':'cf'})"></i>`).join('');
+  }
+}
+function render(){
+  const c=S.clock,o=open();
+  $('#per').textContent=PL[c.per];
+  const g=$('#go');g.classList.toggle('run',c.run);
+  g.textContent=c.run?'❚❚ PAUSE':(c.started[c.per]?'▶ Reprendre':'▶ Coup d\'envoi');
+  colors();
+  ['a','b'].forEach(t=>{const T=t.toUpperCase(),n=S.poss.filter(p=>p.team===t).length;
+    $('#t'+T+' .tnm').textContent=nm(t);$('#c'+T).textContent=(S.match[t].name&&S.match[t].ab?S.match[t].ab+' · ':'')+n+' possession'+(n>1?'s':'');});
+  $('#tA').classList.toggle('has',o?.team==='a');$('#tB').classList.toggle('has',o?.team==='b');$('#tA').classList.toggle('dim',o?.team==='b');$('#tB').classList.toggle('dim',o?.team==='a');
+  const cur=$('#cur');cur.className='cur'+(o?' t'+o.team:'');
+  $$('.ty').forEach(b=>{b.classList.toggle('sel',!!o&&(o.type||'R')===b.dataset.ty&&(o.type||b.dataset.ty==='R'));b.disabled=!o;});
+  $('#bTF').disabled=$('#bCF').disabled=!o;
+  if(o){
+    const k=calc(o);
+    $('#who').textContent=pid(o)+' · '+nm(o.team)+' · '+(o.type?TL[o.type]:'Rien ?');
+    $('#nTF').textContent=k.nTF?k.nTF+' tagué'+(k.nTF>1?'s':''):'—';
+    $('#nCF').textContent=k.nCF?k.nCF+' tagué'+(k.nCF>1?'s':''):'—';
+  }else{
+    $('#who').textContent=c.started[c.per]?'Touche l\'équipe qui a le ballon':'Lance le chrono au coup d\'envoi';
+    $('#el').textContent='';$('#tl').innerHTML='';$('#nTF').textContent=$('#nCF').textContent='—';
+  }
+  tick();
+  if(view==='list')renderList();
+  if(view==='syn')renderSyn();
+}
+function chips(el,cur,cb,opts){
+  if(!opts){const pers=[...new Set(S.poss.map(p=>p.per))].sort();opts=[['all','Match'],...pers.map(p=>[String(p),PL[p]])];}
+  el.innerHTML=opts.map(([k,l])=>`<button class="chip${k===cur?' on':''}" data-k="${k}">${l}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('button');if(b)cb(b.dataset.k)};
+}
+function renderList(){
+  chips($('#lf'),lf,k=>{lf=k;renderList()});
+  const L=S.poss.map((p,i)=>({p,i})).filter(x=>lf==='all'||String(x.p.per)===lf).reverse();
+  $('#plist').innerHTML=L.length?L.map(({p,i})=>{const k=calc(p);
+    return `<button class="pi" data-i="${i}"><span class="c" style="background:var(--${p.team})"></span>
+    <span><b>${pid(p)} · ${esc(ab(p.team))} · ${TL[k.ty]}</b>${p.type?'':' <span class="muted">(par défaut)</span>'}<br>
+    <span class="muted num">${PL[p.per]} ${fmt(p.start.m)} · TF ${k.nTF} · CF ${k.nCF}${p.end?'':' · en cours'}</span></span>
+    <span class="num" style="font-weight:800">${sec(k.tot)}</span></button>`}).join(''):'<p class="muted">Aucune possession taguée.</p>';
+}
+$('#plist').onclick=e=>{const b=e.target.closest('.pi');if(b)editPoss(+b.dataset.i)};
+
+function editPoss(i){
+  const p=S.poss[i];if(!p)return;const k=calc(p);
+  sheet(`<h2>${pid(p)} · ${esc(nm(p.team))} · ${TL[k.ty]}</h2>
+  <p class="muted num">${PL[p.per]} · début ${fmt(p.start.m)}${p.end?' · fin '+fmt(p.end.m):''} · ${sec(k.tot)}</p>
+  <label class="f">Type d'utilisation</label>
+  <div class="chips">${TYPES.map(t=>`<button class="chip${k.ty===t?' on':''}" data-t="${t}">${TL[t]}</button>`).join('')}</div>
+  <label class="f">Temps forts et coups francs (touche pour supprimer)</label>
+  <div class="chips">${p.ev.map((e,j)=>`<button class="chip" data-e="${j}" style="border-color:var(--${e.k==='TF'?'tf':'cf'})">${e.k} +${sec(e.m-p.start.m)} ✕</button>`).join('')||'<span class="muted">aucun</span>'}</div>
+  <button class="btn" data-x="team">Attribuer à ${esc(nm(p.team==='a'?'b':'a'))}</button>
+  <button class="btn dan" data-x="del">Supprimer cette possession</button>
+  <button class="btn" data-x="close">Fermer</button>`,e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t){snap();p.type=b.dataset.t;}
+    else if(b.dataset.e){snap();p.ev.splice(+b.dataset.e,1);}
+    else if(b.dataset.x==='team'){snap();p.team=p.team==='a'?'b':'a';}
+    else if(b.dataset.x==='del'){snap();S.poss.splice(i,1);save();close();render();return;}
+    else if(b.dataset.x==='close'){close();return;}
+    save();render();editPoss(i);
+  });
+}
+
+/* ---- synthèse ---- */
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+function sel(team,f,ty){return S.poss.filter(p=>p.team===team&&p.end&&(f==='all'||String(p.per)===f)).map(calc).filter(k=>ty==='all'||k.ty===ty);}
+function agg(P){
+  const W=P.filter(k=>k.tf1!=null),C=P.filter(k=>k.tf2!=null);
+  return {n:P.length,sum:P.reduce((s,k)=>s+k.tot,0),tot:mean(P.map(k=>k.tot)),nTF:W.length,s_tf1:mean(W.map(k=>k.s_tf1)),tf1_fin:mean(W.map(k=>k.tf1_fin)),
+    nCF:P.filter(k=>k.cf1!=null).length,nC:C.length,c1:mean(C.map(k=>k.s_tf1)),c2:mean(C.map(k=>k.tf1_cf)),c3:mean(C.map(k=>k.cf_tf2)),c4:mean(C.map(k=>k.tf2_fin))};
+}
+function track(segs,max){
+  return `<div class="trk">${segs.map(([v,col])=>v==null?'':`<span style="width:${v/max*100}%;background:${col}">${v/max>0.13?(v/1000).toFixed(1).replace('.',','):''}</span>`).join('')}</div>`;
+}
+function renderSyn(){
+  chips($('#sf'),sf,k=>{sf=k;renderSyn()});
+  chips($('#sfT'),sfT,k=>{sfT=k;renderSyn()},[['both','Les deux'],['a',nm('a')],['b',nm('b')]]);
+  chips($('#sfY'),sfY,k=>{sfY=k;renderSyn()},[['all','Tous types'],...TYPES.map(t=>[t,TL[t]])]);
+  const teams=sfT==='both'?['a','b']:[sfT];
+  const G={a:agg(sel('a',sf,sfY)),b:agg(sel('b',sf,sfY))};
+  if(!teams.some(t=>G[t].n)){$('#syn').innerHTML='<p class="muted">Aucune possession terminée pour ce filtre.</p>';return;}
+  const allSum=agg(sel('a',sf,'all')).sum+agg(sel('b',sf,'all')).sum||1;
+  const rows=[['Possessions',y=>y.n],['Possession moyenne',y=>sec(y.tot)],['Temps total',y=>fmt(y.sum)],['Part du temps',y=>Math.round(y.sum/allSum*100)+' %'],
+    ['Début → TF1',y=>sec(y.s_tf1)],['TF1 → fin',y=>sec(y.tf1_fin)],['Sans temps fort',y=>y.n-y.nTF],['Avec coup franc',y=>y.nCF],
+    ['TF1 → CF',y=>sec(y.c2)],['CF → TF2',y=>sec(y.c3)],['TF2 → fin',y=>sec(y.c4)]];
+  let h=`<div class="ts"><div class="hd"><b>Moyennes</b><span class="muted">${sfY==='all'?'tous types':TL[sfY]} · ${sf==='all'?'match':PL[sf]}</span></div>
+  <table class="avg num"><tr><th></th>${teams.map(t=>`<th><span class="tn" style="background:var(--${t});color:var(--${t}i)">${esc(ab(t))}</span></th>`).join('')}</tr>
+  ${rows.map(([l,f])=>`<tr><td>${l}</td>${teams.map(t=>`<td>${G[t].n?f(G[t]):'—'}</td>`).join('')}</tr>`).join('')}</table>
+  <p class="muted" style="margin:6px 0 0">Les temps TF1 → CF, CF → TF2 et TF2 → fin sont la moyenne des possessions qui ont la chaîne complète TF1, CF, TF2.</p></div>
+  <div class="leg"><span><i style="background:var(--g1)"></i>début→TF1</span><span><i style="background:var(--g2)"></i>TF1→CF</span><span><i style="background:var(--g3)"></i>CF→TF2</span><span><i style="background:var(--g4)"></i>→ fin</span></div>`;
+  const types=sfY==='all'?TYPES:[sfY];
+  const B={};teams.forEach(t=>{B[t]={};types.forEach(y=>B[t][y]=agg(sel(t,sf,y)))});
+  let max=1;teams.forEach(t=>types.forEach(y=>{const z=B[t][y];max=Math.max(max,(z.s_tf1||0)+(z.tf1_fin||0),(z.c1||0)+(z.c2||0)+(z.c3||0)+(z.c4||0),z.tot||0)}));
+  const all={a:agg(sel('a',sf,'all')).n,b:agg(sel('b',sf,'all')).n};
+  types.forEach(ty=>{
+    if(!teams.some(t=>B[t][ty].n))return;
+    h+=`<div class="ts"><div class="hd"><b>${TL[ty]}${ty==='R'?' <span class="muted">(placé)</span>':''}</b>
+      <span class="muted num">${teams.map(t=>`${esc(ab(t))} ${B[t][ty].n} (${all[t]?Math.round(B[t][ty].n/all[t]*100):0} %)`).join(' · ')}</span></div>`;
+    teams.forEach(tm=>{const y=B[tm][ty];if(!y.n)return;
+      h+=`<div class="bar"><span class="tn" style="background:var(--${tm});color:var(--${tm}i)">${esc(ab(tm))}</span>${y.nTF?track([[y.s_tf1,'var(--g1)'],[y.tf1_fin,'var(--g4)']],max):track([[y.tot,'var(--s2)']],max)}</div>
+      <div class="det num">poss. moy. <b>${sec(y.tot)}</b> · début→TF1 <b>${sec(y.s_tf1)}</b> · TF1→fin <b>${sec(y.tf1_fin)}</b>${y.nTF<y.n?` · ${y.n-y.nTF} sans TF`:''}</div>`;
+    });
+    if((ty==='MB'||ty==='ER')&&teams.some(t=>B[t][ty].nCF)){
+      h+=`<p class="sub">Avec coup franc</p>`;
+      teams.forEach(tm=>{const y=B[tm][ty];if(!y.nCF)return;
+        if(y.nC)h+=`<div class="bar"><span class="tn" style="background:var(--${tm});color:var(--${tm}i)">${esc(ab(tm))}</span>${track([[y.c1,'var(--g1)'],[y.c2,'var(--g2)'],[y.c3,'var(--g3)'],[y.c4,'var(--g4)']],max)}</div>
+        <div class="det num">${y.nC} poss. · début→TF1 <b>${sec(y.c1)}</b> · TF1→CF <b>${sec(y.c2)}</b> · CF→TF2 <b>${sec(y.c3)}</b> · TF2→fin <b>${sec(y.c4)}</b></div>`;
+        if(y.nCF>y.nC)h+=`<div class="det">${esc(ab(tm))} : ${y.nCF-y.nC} poss. avec CF sans 2e temps fort</div>`;
+      });
+    }
+    h+='</div>';
+  });
+  $('#syn').innerHTML=h;
+}
+
+/* ---- export ---- */
+const q=(v,sep)=>{v=String(v??'');return /["\r\n]/.test(v)||v.includes(sep)?'"'+v.replace(/"/g,'""')+'"':v};
+const line=(a,sep)=>a.map(v=>q(v,sep)).join(sep);
+const s1=ms=>ms==null?'':(ms/1000).toFixed(1);
+function csvDartfish(){
+  const k0=S.clock.kick||Date.now(),pos=w=>Math.max(0,Math.round(w-k0));
+  const H=['Nom','Position','Durée:','id','période','équipe','utilisation','chrono','possession (s)','début-TF1 (s)','TF1-CF (s)','CF-TF2 (s)','TF2-fin (s)','TF1-fin (s)','temps forts','coups francs','match'];
+  const R=[],title=S.match.title||'';
+  Object.entries(S.clock.started).forEach(([p,w])=>R.push({w,r:['Début ('+p+')',pos(w),0,'',PL[p],'','',fmt(off(+p)),'','','','','','','','',title]}));
+  S.poss.filter(p=>p.end).forEach(p=>{const k=calc(p),A=ab(p.team);
+    R.push({w:p.start.w,r:[A+' '+TL[k.ty],pos(p.start.w),Math.max(0,Math.round(p.end.w-p.start.w)),pid(p),PL[p.per],A,TL[k.ty],fmt(p.start.m),s1(k.tot),s1(k.s_tf1),s1(k.tf1_cf),s1(k.cf_tf2),s1(k.tf2_fin),s1(k.tf1_fin),k.nTF,k.nCF,title]});
+    if($('#xMk').checked)p.ev.forEach(e=>R.push({w:e.w,r:[A+(e.k==='TF'?' temps fort':' coup franc'),pos(e.w),0,pid(p),PL[p.per],A,TL[k.ty],fmt(e.m),'','','','','','','','',title]}));
+  });
+  R.sort((x,y)=>x.w-y.w);
+  return '﻿'+[H,...R.map(x=>x.r)].map(r=>line(r,',')).join('\r\n')+'\r\n';
+}
+function csvExcel(){
+  const c=ms=>ms==null?'':(ms/1000).toFixed(1).replace('.',',');
+  const H=['ID','Match','Mi-temps','Équipe','Utilisation','Début (chrono)','Fin (chrono)','Possession (s)','Début→TF1 (s)','TF1→fin (s)','TF1→CF (s)','CF→TF2 (s)','TF2→fin (s)','CF→fin sans TF2 (s)','Nb temps forts','Nb coups francs','Type par défaut','Position vidéo (ms)'];
+  const k0=S.clock.kick||0;
+  const R=S.poss.filter(p=>p.end).map(p=>{const k=calc(p);return [pid(p),S.match.title,PL[p.per],nm(p.team),TL[k.ty],fmt(p.start.m),fmt(p.end.m),c(k.tot),c(k.s_tf1),c(k.tf1_fin),c(k.tf1_cf),c(k.cf_tf2),c(k.tf2_fin),c(k.cf_fin),k.nTF,k.nCF,p.type?'non':'oui',Math.round(p.start.w-k0)]});
+  return '﻿'+[H,...R].map(r=>line(r,';')).join('\r\n')+'\r\n';
+}
+const fname=ext=>((S.match.title||(ab('a')+'-'+ab('b')))+' possessions').replace(/[\\/:*?"<>|]+/g,'-').trim()+ext;
+function deliver(name,text,type,blob){
+  sheet(`<h2>${esc(name)}</h2><p class="muted">${blob?'Partager le PDF (WhatsApp, mail, AirDrop…) ou l\'enregistrer dans Fichiers.':'Partager ou enregistrer le fichier (Fichiers, AirDrop, mail…), ou copier le texte.'}</p>
+  ${blob?'':'<textarea readonly id="xt"></textarea>'}
+  <button class="btn pri" data-x="share">Partager / enregistrer</button>
+  ${blob?'':'<button class="btn" data-x="copy">Copier le texte</button>'}
+  <button class="btn" data-x="close">Fermer</button>`,async e=>{
+    const b=e.target.closest('button');if(!b)return;const x=b.dataset.x;
+    if(x==='close')return close();
+    if(x==='copy'){try{await navigator.clipboard.writeText(text);toast('Copié')}catch(er){const t=$('#xt');t.focus();t.select();toast('Sélectionné : Copier')}return;}
+    if(x==='share'){
+      const file=new File([blob||text],name,{type});
+      try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(er){if(er&&er.name==='AbortError')return;}
+      try{const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Téléchargement lancé');}
+      catch(er){toast('Utilise « Copier le texte »');}
+    }
+  });
+  if(!blob)$('#xt').value=text;
+}
+$('#xDf').onclick=()=>{if(open())toast('Possession en cours non exportée');deliver(fname('.csv'),csvDartfish(),'text/csv')};
+$('#xXl').onclick=()=>deliver(fname(' Excel.csv'),csvExcel(),'text/csv');
+$('#xJs').onclick=()=>deliver(fname('.json'),JSON.stringify(S,null,1),'application/json');
+$('#xIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const n=JSON.parse(t);if(n.v!==1||!Array.isArray(n.poss))throw 0;
+  ask('Remplacer le match en cours ?','Le match affiché sera remplacé par la sauvegarde.','Remplacer',()=>{S=n;undo=[];save();fillMatch();render();toast('Sauvegarde chargée')});}catch(er){toast('Fichier non reconnu')}});e.target.value=''};
+
+/* ---- rapport PDF ---- */
+function buildPdf(){
+  const {jsPDF}=window.jspdf, d=new jsPDF({unit:'mm',format:'a4'}), W=210, M=14, CW=W-2*M;
+  const NAVY='#0a1a33', MUTE='#5b6b85', LINE='#d5dce8';
+  const G1='#5cc8ff',G2='#ffd23f',G3='#ff8a3d',G4='#b9c6dc';
+  const sx=ms=>ms==null?'-':(ms/1000).toFixed(1).replace('.',',')+' s';
+  const teams=sfT==='both'?['a','b']:[sfT], types=sfY==='all'?TYPES:[sfY];
+  const scope=(sfY==='all'?'tous types':TL[sfY])+' · '+(sf==='all'?'match complet':PL[sf]);
+  const col=t=>S.match[t].col, inkOn=t=>lum(col(t))>.4?NAVY:'#ffffff';
+  let y=0;
+  const head=()=>{d.setFillColor(NAVY);d.rect(0,0,W,24,'F');d.setTextColor('#ffffff');d.setFont('helvetica','bold');d.setFontSize(16);
+    d.text('Possessions · '+(S.match.title||nm('a')+' - '+nm('b')),M,11);d.setFont('helvetica','normal');d.setFontSize(9.5);
+    d.text(nm('a')+' ('+ab('a')+')  -  '+nm('b')+' ('+ab('b')+')   ·   '+scope+'   ·   '+new Date().toLocaleDateString('fr-FR'),M,18);y=32;};
+  const need=h=>{if(y+h>285){d.addPage();head();}};
+  const tag=(t,x,yy,w)=>{d.setFillColor(col(t));d.setDrawColor(LINE);d.roundedRect(x,yy,w,6,1,1,'FD');d.setTextColor(inkOn(t));d.setFont('helvetica','bold');d.setFontSize(9);d.text(ab(t),x+w/2,yy+4.3,{align:'center'});};
+  head();
+  const G={};teams.forEach(t=>G[t]=agg(sel(t,sf,sfY)));
+  const allSum=agg(sel('a',sf,'all')).sum+agg(sel('b',sf,'all')).sum||1;
+  // cartes KPI
+  const kw=(CW-6*(teams.length-1))/teams.length;
+  teams.forEach((t,i)=>{const x=M+i*(kw+6),g=G[t];d.setFillColor('#f3f6fb');d.roundedRect(x,y,kw,24,2,2,'F');d.setFillColor(col(t));d.rect(x,y,kw,2.2,'F');
+    d.setTextColor(MUTE);d.setFont('helvetica','normal');d.setFontSize(9);d.text(nm(t),x+4,y+8);
+    d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(18);d.text(String(g.n),x+4,y+17);
+    d.setFontSize(9);d.setFont('helvetica','normal');d.text('possessions   ·   moyenne '+sx(g.tot)+'   ·   '+Math.round(g.sum/allSum*100)+' % du temps',x+4+d.getTextWidth(String(g.n))*2+3,y+17);});
+  y+=31;
+  // tableau des moyennes
+  d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(12);d.text('Moyennes',M,y);y+=3;
+  const rows=[['Possessions',g=>String(g.n)],['Possession moyenne',g=>sx(g.tot)],['Temps total',g=>fmt(g.sum)],['Part du temps',g=>Math.round(g.sum/allSum*100)+' %'],
+    ['Début > TF1',g=>sx(g.s_tf1)],['TF1 > fin',g=>sx(g.tf1_fin)],['Sans temps fort',g=>String(g.n-g.nTF)],['Avec coup franc',g=>String(g.nCF)],
+    ['TF1 > CF (chaîne complète)',g=>sx(g.c2)],['CF > TF2 (chaîne complète)',g=>sx(g.c3)],['TF2 > fin (chaîne complète)',g=>sx(g.c4)]];
+  const cx=teams.map((t,i)=>M+CW-(teams.length-1-i)*34-30);
+  teams.forEach((t,i)=>tag(t,cx[i],y,30));y+=9;
+  rows.forEach(([l,f],i)=>{if(i%2===0){d.setFillColor('#f3f6fb');d.rect(M,y-4.2,CW,6,'F');}
+    d.setTextColor(MUTE);d.setFont('helvetica','normal');d.setFontSize(9.5);d.text(l,M+2,y);
+    d.setTextColor(NAVY);d.setFont('helvetica','bold');teams.forEach((t,j)=>d.text(G[t].n?f(G[t]):'-',cx[j]+28,y,{align:'right'}));y+=6;});
+  y+=4;
+  // légende
+  const leg=[[G1,'début > TF1'],[G2,'TF1 > CF'],[G3,'CF > TF2'],[G4,'> fin']];let lx=M;
+  d.setFontSize(8.5);d.setFont('helvetica','normal');leg.forEach(([c,l])=>{d.setFillColor(c);d.rect(lx,y-2.8,3.5,3.5,'F');d.setTextColor(MUTE);d.text(l,lx+5,y);lx+=d.getTextWidth(l)+12;});
+  y+=6;
+  // cartes par type
+  const B={};teams.forEach(t=>{B[t]={};types.forEach(ty=>B[t][ty]=agg(sel(t,sf,ty)))});
+  let max=1;teams.forEach(t=>types.forEach(ty=>{const z=B[t][ty];max=Math.max(max,(z.s_tf1||0)+(z.tf1_fin||0),(z.c1||0)+(z.c2||0)+(z.c3||0)+(z.c4||0),z.tot||0)}));
+  const all={a:agg(sel('a',sf,'all')).n,b:agg(sel('b',sf,'all')).n};
+  const TX=M+18, TW=CW-22;
+  const bar=(t,segs,yy)=>{tag(t,M+3,yy,12);let x=TX;d.setFillColor('#e9eef6');d.rect(TX,yy,TW,6,'F');
+    segs.forEach(([v,c])=>{if(v==null)return;const w=v/max*TW;d.setFillColor(c);d.rect(x,yy,w,6,'F');if(w>11){d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(8);d.text((v/1000).toFixed(1).replace('.',','),x+w/2,yy+4.2,{align:'center'});}x+=w;});};
+  types.forEach(ty=>{
+    if(!teams.some(t=>B[t][ty].n))return;
+    const mbr=(ty==='MB'||ty==='ER'), withCF=mbr&&teams.some(t=>B[t][ty].nC);
+    const h=12+teams.filter(t=>B[t][ty].n).length*13+(withCF?6+teams.filter(t=>B[t][ty].nC).length*13:0);
+    need(h);
+    d.setDrawColor(LINE);d.roundedRect(M,y,CW,h,2,2,'S');
+    d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(13);d.text(TL[ty]+(ty==='R'?' (placé)':ty==='CA'?' (contre-attaque)':ty==='MB'?' (montée de balle)':' (engagement rapide)'),M+3,y+7);
+    d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(MUTE);
+    d.text(teams.map(t=>ab(t)+' '+B[t][ty].n+' ('+(all[t]?Math.round(B[t][ty].n/all[t]*100):0)+' %)').join('   ·   '),M+CW-3,y+7,{align:'right'});
+    let yy=y+11;
+    teams.forEach(t=>{const z=B[t][ty];if(!z.n)return;
+      bar(t,z.nTF?[[z.s_tf1,G1],[z.tf1_fin,G4]]:[[z.tot,'#d5dce8']],yy);
+      d.setTextColor(MUTE);d.setFont('helvetica','normal');d.setFontSize(8.5);
+      d.text('poss. moy. '+sx(z.tot)+'   ·   début > TF1 '+sx(z.s_tf1)+'   ·   TF1 > fin '+sx(z.tf1_fin)+(z.nTF<z.n?'   ·   '+(z.n-z.nTF)+' sans TF':''),TX,yy+10);yy+=13;});
+    if(withCF){d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(9);d.text('Avec coup franc (chaîne TF1 > CF > TF2)',M+3,yy+2);yy+=5;
+      teams.forEach(t=>{const z=B[t][ty];if(!z.nC)return;
+        bar(t,[[z.c1,G1],[z.c2,G2],[z.c3,G3],[z.c4,G4]],yy);
+        d.setTextColor(MUTE);d.setFont('helvetica','normal');d.setFontSize(8.5);
+        d.text(z.nC+' poss.   ·   début > TF1 '+sx(z.c1)+'   ·   TF1 > CF '+sx(z.c2)+'   ·   CF > TF2 '+sx(z.c3)+'   ·   TF2 > fin '+sx(z.c4),TX,yy+10);yy+=13;});}
+    y+=h+5;
+  });
+  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setTextColor(MUTE);d.setFontSize(7.5);d.setFont('helvetica','normal');
+    d.text('Durées en temps de jeu (arrêts décomptés). TF1 = 1er temps fort ; CF = 1er coup franc après TF1 ; TF2 = 1er temps fort après ce CF.',M,292);d.text(i+'/'+n,W-M,292,{align:'right'});}
+  return d.output('blob');
+}
+$('#pdf').onclick=async()=>{
+  if(!window.jspdf){try{await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc);});}catch(e){toast('Module PDF indisponible');return;}}
+  if(!S.poss.some(p=>p.end)){toast('Aucune possession à mettre dans le rapport');return;}
+  try{deliver(fname('.pdf').replace(' possessions.pdf',' synthèse possessions.pdf'),'', 'application/pdf',buildPdf());}catch(e){toast('Erreur PDF : '+e.message);}
+};
+
+/* ---- fenêtres ---- */
+function sheet(html,onclick){$('#sheet').innerHTML=html;$('#sheet').onclick=onclick;$('#ov').classList.add('on');}
+function close(){$('#ov').classList.remove('on');}
+$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
+function ask(t,msg,ok,cb){sheet(`<h2>${esc(t)}</h2><p class="muted">${esc(msg)}</p><button class="btn pri" data-x="ok">${esc(ok)}</button><button class="btn" data-x="no">Annuler</button>`,
+  e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.x==='ok')cb();});}
+function askTime(){
+  const v=mNow(),m=Math.floor(v/60000),s=Math.floor(v/1000)%60;
+  sheet(`<h2>Régler le chrono</h2><div class="grid2"><div><label class="f" for="tm">Minutes</label><input id="tm" type="number" inputmode="numeric" value="${m}"></div>
+  <div><label class="f" for="tsx">Secondes</label><input id="tsx" type="number" inputmode="numeric" value="${s}"></div></div>
+  <label class="f">Période</label><div class="chips">${[1,2,3,4].map(p=>`<button class="chip${p===S.clock.per?' on':''}" data-p="${p}">${PL[p]}</button>`).join('')}</div>
+  <button class="btn pri" data-x="ok">Valider</button><button class="btn" data-x="no">Annuler</button>`,e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.p){if(S.clock.run){toast('Mets d\'abord en PAUSE');return;}S.clock.per=+b.dataset.p;save();render();askTime();return;}
+    if(b.dataset.x==='ok'){setTime(((+$('#tm').value||0)*60+(+$('#tsx').value||0))*1000);}
+    close();render();
+  });
+}
+
+/* ---- réglages du match ---- */
+function fillMatch(){const m=S.match;['a','b'].forEach(t=>{$('#sw'+t).innerHTML=PAL.map(c=>`<button data-c="${c}" class="${c===m[t].col?'on':''}" style="background:${c}" aria-label="${c}"></button>`).join('');});$('#mTitle').value=m.title;$('#aName').value=m.a.name;$('#aAb').value=m.a.ab;$('#bName').value=m.b.name;$('#bAb').value=m.b.ab;$('#half').value=m.half;$('#ot').value=m.ot;}
+[['#mTitle',v=>S.match.title=v],['#aName',v=>S.match.a.name=v],['#aAb',v=>S.match.a.ab=v.toUpperCase()],['#bName',v=>S.match.b.name=v],['#bAb',v=>S.match.b.ab=v.toUpperCase()],
+ ['#half',v=>S.match.half=Math.min(40,Math.max(10,+v||30))],['#ot',v=>S.match.ot=Math.min(10,Math.max(1,+v||5))]]
+ .forEach(([s,f])=>$(s).addEventListener('change',e=>{f(e.target.value.trim());save();render();}));
+['a','b'].forEach(t=>$('#sw'+t).onclick=e=>{const b=e.target.closest('button');if(!b)return;S.match[t].col=b.dataset.c;save();fillMatch();render();});
+$('#bHelp').onclick=()=>sheet(`<h2>La barre de possession</h2><div class="help">
+<p>Elle montre la possession en cours : son numéro, l'équipe, le type et sa durée en secondes. Les traits sur la bande sont les temps forts (jaune) et coups francs (orange).</p>
+<p><b>↶ Annuler le dernier toucher</b> efface la dernière action (équipe, type, temps fort ou coup franc), en cas d'erreur. Tu peux appuyer plusieurs fois.</p>
+<p>La possession se termine quand tu touches l'autre équipe. À la fin d'une mi-temps, « Fin MT » termine la dernière possession.</p></div>
+<button class="btn" data-x="close">Fermer</button>`,e=>{if(e.target.closest('[data-x]'))close();});
+function demo(){
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, rr=(a,b)=>a+rnd()*(b-a);
+  const N=blank();N.match={title:'Match test',a:{name:'France',ab:'FRA',col:'#2f74ff'},b:{name:'Danemark',ab:'DEN',col:'#e5383b'},half:30,ot:5};
+  const K=Date.now()-2*3600e3;let m=0,w=K,team='a',per=1;
+  N.clock.started[1]=K;N.clock.kick=K;
+  const add=(type,dur,ev,pauseAt,pauseLen)=>{
+    const st={m:Math.round(m),w:Math.round(w)};const P=(x)=>({m:Math.round(m+x*1000),w:Math.round(w+x*1000+(pauseAt!=null&&x>pauseAt?pauseLen*1000:0))});
+    N.poss.push({id:++N.seq,team,per,type,start:st,end:P(dur),ev:ev.map(([k,x])=>({k,...P(x)}))});
+    m+=dur*1000;w+=dur*1000+(pauseAt!=null?pauseLen*1000:0);team=team==='a'?'b':'a';
+  };
+  // possessions 1 à 12 : un exemple de chaque cas
+  add('CA',6,[['TF',3]]);
+  add('ER',9,[['TF',4]]);
+  add('MB',20,[['TF',5],['CF',9],['TF',12]]);
+  add('MB',30,[['TF',6],['CF',10],['CF',18],['TF',22]]);
+  add(null,32,[['TF',18]]);
+  add('R',40,[['TF',20],['CF',25],['TF',31]]);
+  add('ER',14,[['CF',3],['TF',6]]);
+  add('CA',5,[]);
+  add('MB',15,[['TF',5],['CF',9]]);
+  add('MB',25,[['TF',8]],12,60);
+  add('R',35,[['TF',15],['TF',24]]);
+  add('ER',24,[['TF',4],['CF',8],['TF',11],['CF',15],['TF',18]]);
+  const rand=end=>{
+    while(m<end){
+      const x=rnd(),ty=x<.12?'CA':x<.37?'MB':x<.52?'ER':'R';
+      const d={CA:rr(4,9),MB:rr(12,26),ER:rr(9,22),R:rr(24,50)}[ty];
+      const ev=[];let t1={CA:rr(2,4),MB:rr(4,8),ER:rr(4,8),R:rr(10,22)}[ty];
+      if(rnd()<(ty==='CA'?.75:.9)&&t1<d-1){ev.push(['TF',t1]);
+        if(rnd()<({CA:.05,MB:.4,ER:.35,R:.3}[ty])){const c=rr(t1+2,Math.min(d-1,t1+9));if(c<d-1){ev.push(['CF',c]);
+          if(rnd()<.8){const t2=rr(c+1.5,Math.min(d-.5,c+8));if(t2<d)ev.push(['TF',t2]);}}}}
+      const dur=Math.min(d,(end-m)/1000);
+      add(ty==='R'&&rnd()<.5?null:ty,Math.max(1,dur),ev.filter(e=>e[1]<dur),rnd()<.04?rr(1,dur-1):null,60);
+    }
+  };
+  rand(30*60000);
+  // mi-temps : 15 min de pause vidéo
+  per=2;m=30*60000;w+=15*60000;N.clock.started[2]=Math.round(w);team='b';
+  rand(60*60000);
+  N.clock.per=2;N.clock.base=60*60000;N.clock.run=false;
+  return N;
+}
+$('#demo').onclick=()=>ask('Charger le match test ?','Le match en cours sur l\'iPhone sera remplacé. Exporte-le avant si besoin.','Charger',()=>{S=demo();undo=[];save();fillMatch();render();$('nav [data-v=list]').click();toast('Match test chargé : '+S.poss.length+' possessions');});
+$('#reset').onclick=()=>ask('Nouveau match ?','Tous les tags et le chrono seront effacés. Les noms des équipes sont gardés. Pense à exporter avant.','Effacer',()=>{const m=S.match;S=blank();S.match={...m,title:''};undo=[];save();fillMatch();render();});
+
+/* ---- événements ---- */
+$('#go').onclick=go;$('#endPer').onclick=endPer;$('#time').onclick=askTime;
+$('#per').onclick=()=>{if(S.clock.run){toast('Mets d\'abord en PAUSE');return;}askTime();};
+$$('[data-adj]').forEach(b=>b.onclick=()=>adj(+b.dataset.adj));
+$('#tA').onclick=()=>startPoss('a');$('#tB').onclick=()=>startPoss('b');
+$$('.ty').forEach(b=>b.onclick=()=>setType(b.dataset.ty));
+$('#bTF').onclick=()=>addEv('TF');$('#bCF').onclick=()=>addEv('CF');
+$('#bUndo').onclick=doUndo;
+$$('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));render();});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+/* écran allumé pendant le match */
+let wl=null;const lock=async()=>{try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null);}}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock();render();}});
+document.addEventListener('touchend',lock,{once:true});
+
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+
+fillMatch();render();setInterval(tick,200);
+if(!S.poss.length&&!S.match.a.name&&!S.match.b.name){$('nav [data-v=match]').click();toast('Commence par renseigner le match');}
+window.__tp={get S(){return S},startPoss,setType,addEv,endPoss,go,calc,csvDartfish,csvExcel,agg,sel,buildPdf};
+}
+</script>
+</body>
+</html>
