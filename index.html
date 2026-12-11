@@ -44,6 +44,10 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--s1);b
 .per{height:52px;padding:0 14px;font-weight:800;background:var(--s1);border:1px solid var(--line)}
 #time{font-size:44px;font-weight:800;text-align:center;letter-spacing:.5px;line-height:1}
 #time.paused{color:var(--tf)}
+.exr{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.xb{height:44px;font-size:15px;font-weight:800;background:var(--s1);border:2px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+#xA{border-color:var(--a)}#xB{border-color:var(--b)}
+.xb.on{background:#4a1520}
 .adj{display:grid;grid-template-columns:1fr 1fr 3.4fr 1fr 1fr;gap:6px}
 .adj button{height:66px;font-size:17px;background:var(--s1);border:1px solid var(--line)}
 .adj #go{font-weight:800;background:#1fa463;border-color:#1fa463;font-size:21px;letter-spacing:.3px}
@@ -151,9 +155,13 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
       <button id="go">▶ COUP D'ENVOI</button>
       <button data-adj="1000">+1</button><button data-adj="5000">+5</button>
     </div>
+    <div class="exr">
+      <button id="xA" class="xb">2' A</button><button id="xB" class="xb">2' B</button>
+    </div>
     <div class="cur" id="cur">
       <div class="who" id="who">Aucune possession</div>
       <div class="el num" id="el"></div>
+      <div class="muted num" id="rn" style="grid-column:1/-1;margin-top:-4px"></div>
       <div class="tl" id="tl"></div>
       <div class="mini" style="grid-column:1/-1">
         <button id="bUndo">↶ Annuler le dernier toucher</button>
@@ -183,7 +191,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
     <h2>Possessions</h2>
     <div class="leg" style="margin:0"><span><i style="background:var(--g1)"></i>début→TF1</span><span><i style="background:var(--g2)"></i>TF1→CF</span><span><i style="background:var(--g3)"></i>CF→TF2</span><span><i style="background:var(--g4)"></i>→ fin</span></div>
     <div class="chips" id="lf"></div>
-    <div class="scrollv"><div class="pl" id="plist"></div></div>
+    <div class="scrollv"><div id="xlist"></div><div class="pl" id="plist"></div></div>
   </section>
 
   <!-- SYNTHESE -->
@@ -191,6 +199,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Synthèse</h2><button class="chip" id="pdf" style="background:var(--a);color:var(--ai);border:0;font-weight:800">Rapport PDF</button></div>
     <div class="chips" id="sfT"></div>
     <div class="chips" id="sfY"></div>
+    <div class="chips" id="sfR"></div>
     <div class="chips" id="sf"></div>
     <div class="scrollv" id="syn"></div>
   </section>
@@ -239,6 +248,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
           <li><b>Fin de possession</b> : touche l'autre équipe (perte de balle, but, tir…). À la fin d'une mi-temps, « Fin MT » termine la dernière possession.</li>
           <li><b>↶ Annuler</b> : efface la dernière action. Onglet Liste : touche une possession pour la corriger.</li>
         </ul>
+        <p><b>Exclusions</b> : touche « 2' » de l'équipe sanctionnée (carton rouge compris). Le décompte de 2:00 suit le chrono de jeu (il s'arrête avec PAUSE). Deux touchers = deux joueurs exclus en même temps. Chaque possession prend le rapport numérique qui a duré le plus longtemps (marqué « excl » dans la liste si une exclusion a commencé ou fini pendant la possession ; titre en rouge en cas d'inégalité numérique), vu du côté de l'équipe qui attaque. Pour supprimer une exclusion : ↶ Annuler, ou onglet Liste.</p>
         <p><b>Chrono</b> : PAUSE à chaque arrêt de jeu (temps mort, blessure). −5 / −1 / +1 / +5 s pour recaler, ou touche le chrono pour saisir le temps exact. <b>Fin MT</b> clôt la mi-temps et prépare la suivante. Les durées sont calculées en temps de jeu (pauses retirées). La position Dartfish suit le temps réel depuis le premier coup d'envoi, comme la vidéo.</p>
         <p><b>Calculs</b> : TF1 = premier temps fort. CF = premier coup franc après TF1. TF2 = premier temps fort après ce coup franc. Pour toutes les possessions : début→TF1 et TF1→fin. Pour MB et ER avec coup franc : début→TF1, TF1→CF, CF→TF2, TF2→fin. Les autres temps forts et coups francs restent dans l'export.</p>
         <p><b>Rapport PDF</b> : onglet Synthèse › « Rapport PDF ». Il reprend les filtres choisis (équipe, type, période) et se partage par WhatsApp, mail ou AirDrop.</p>
@@ -247,7 +257,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-we
         <p><b>Installer</b> : ouvre le lien dans Safari › Partager › « Sur l'écran d'accueil ». L'appli marche ensuite hors ligne, et les matchs restent sur l'appareil.</p>
       </div>
       <button class="btn" id="demo">Charger le match test</button>
-      <p class="muted" style="text-align:center">Taguage possessions · v1.5</p>
+      <p class="muted" style="text-align:center">Taguage possessions · v1.6</p>
     </div>
   </section>
 
@@ -270,12 +280,14 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAL=['#2f74ff','#0b3d91','#14b8c4','#1fa463','#ffd23f','#ff8a3d','#e5383b','#ec4899','#8b5cf6','#8b5a2b','#f2f4f8','#2a2a30'];
 const blank=()=>({v:1,match:{title:'',a:{name:'',ab:'',col:'#2f74ff'},b:{name:'',ab:'',col:'#e5383b'},half:30,ot:5},
-  clock:{per:1,run:false,base:0,at:0,kick:null,started:{}},poss:[],seq:0,mid:newId(),created:Date.now()});
+  clock:{per:1,run:false,base:0,at:0,kick:null,started:{}},poss:[],excl:[],seq:0,mid:newId(),created:Date.now()});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let S; try{S=JSON.parse(localStorage.getItem(LS))}catch(e){} if(!S||S.v!==1)S=blank();
+if(!S.excl)S.excl=[];
 if(!S.mid){S.mid=newId();S.created=S.clock.kick||Date.now();}
 if(!S.match.a.col)S.match.a.col='#2f74ff';if(!S.match.b.col)S.match.b.col='#e5383b';
-let undo=[], view='tag', lf='all', sf='all', sfT='both', sfY='all';
+let undo=[], view='tag', lf='all', sf='all', sfT='both', sfY='all', sfR='all';
+const RN={ega:'Égalité',sup:'Supériorité',inf:'Infériorité'}, RNs={ega:'ÉGA',sup:'SUP',inf:'INF'}, XD=120000;
 /* historique : base intégrée (IndexedDB), un enregistrement par match */
 let idb=null;try{idb=new Promise((ok,ko)=>{const r=indexedDB.open('tagposs',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'mid'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});idb.catch(()=>{});}catch(e){}
 const tx=(mode,fn)=>idb?idb.then(db=>new Promise((ok,ko)=>{const t=db.transaction('m',mode),r=fn(t.objectStore('m'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error);})):Promise.reject();
@@ -293,11 +305,22 @@ const fmt=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return String(Math.
 const pid=p=>'P'+String(p.id).padStart(3,'0');
 const sec=ms=>ms==null?'—':(ms/1000).toFixed(1).replace('.',',')+' s';
 const open=()=>{const p=S.poss[S.poss.length-1];return p&&!p.end?p:null};
-const snap=()=>{undo.push(JSON.stringify(S.poss));if(undo.length>60)undo.shift()};
+const snap=()=>{undo.push(JSON.stringify({p:S.poss,x:S.excl}));if(undo.length>60)undo.shift()};
 let tt; const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)};
 const flash=el=>{el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')};
 const stamp=()=>({m:mNow(),w:Date.now()});
 
+/* ---- rapport numérique ---- */
+const onF=(t,x)=>Math.max(3,6-(S.excl||[]).filter(e=>e.team===t&&e.m<=x&&x<e.m+(e.dur||XD)).length);
+function rapport(team,a,b){
+  const o=team==='a'?'b':'a',cut=new Set([a,b]);
+  (S.excl||[]).forEach(e=>[e.m,e.m+(e.dur||XD)].forEach(x=>{if(x>a&&x<b)cut.add(x)}));
+  const c=[...cut].sort((x,y)=>x-y),acc={};
+  if(c.length<2)c.push(a+1);
+  for(let i=0;i<c.length-1;i++){const mid=(c[i]+c[i+1])/2,k=onF(team,mid)+'c'+onF(o,mid);acc[k]=(acc[k]||0)+(c[i+1]-c[i]);}
+  const eff=Object.entries(acc).sort((x,y)=>y[1]-x[1])[0][0],[at,df]=eff.split('c').map(Number);
+  return {eff,rn:at>df?'sup':at<df?'inf':'ega',chg:Object.keys(acc).length>1};
+}
 /* ---- calculs d'une possession ---- */
 function calc(p){
   const end=p.end||stamp(), S0=p.start.m, E=end.m, ty=p.type||'R';
@@ -307,7 +330,8 @@ function calc(p){
   const CF1=TF1!=null?(cf.find(x=>x>=TF1)??null):null;
   const TF2=CF1!=null?(tf.find(x=>x>CF1)??null):null;
   const d=x=>Math.max(0,x);
-  return {ty,tot:d(E-S0),tf1:TF1,cf1:CF1,tf2:TF2,nTF:tf.length,nCF:cf.length,
+  const r=rapport(p.team,S0,E);
+  return {ty,rn:r.rn,eff:r.eff,chg:r.chg,tot:d(E-S0),tf1:TF1,cf1:CF1,tf2:TF2,nTF:tf.length,nCF:cf.length,
     s_tf1:TF1!=null?d(TF1-S0):null, tf1_fin:TF1!=null?d(E-TF1):null,
     tf1_cf:CF1!=null?d(CF1-TF1):null, cf_tf2:TF2!=null?d(TF2-CF1):null,
     tf2_fin:TF2!=null?d(E-TF2):null, cf_fin:CF1!=null&&TF2==null?d(E-CF1):null};
@@ -347,14 +371,25 @@ function startPoss(t){
 function setType(ty){const o=open();if(!o){toast('Touche d\'abord une équipe');return;}snap();o.type=ty;save();render();}
 function addEv(k){const o=open();if(!o){toast('Touche d\'abord une équipe');return;}snap();o.ev.push({k,...stamp()});save();render();flash($(k==='TF'?'#bTF':'#bCF'));}
 function endPoss(){const o=open();if(!o)return;snap();o.end=stamp();save();render();toast('Possession terminée');}
-function doUndo(){if(!undo.length){toast('Rien à annuler');return;}S.poss=JSON.parse(undo.pop());save();render();toast('Annulé');}
+function addExcl(t){
+  const c=S.clock;if(!c.started[c.per]){toast('Lance d\'abord le chrono');return;}
+  snap();S.excl.push({id:Date.now().toString(36),team:t,per:c.per,dur:XD,...stamp()});save();render();flash($(t==='a'?'#xA':'#xB'));toast('2\' '+ab(t)+' : décompte lancé');
+}
+function doUndo(){if(!undo.length){toast('Rien à annuler');return;}const u=JSON.parse(undo.pop());if(Array.isArray(u))S.poss=u;else{S.poss=u.p;S.excl=u.x;}save();render();toast('Annulé');}
 
 /* ---- rendu ---- */
 function tick(){
-  const c=S.clock,t=$('#time');t.textContent=fmt(mNow());t.classList.toggle('paused',!c.run);
+  const c=S.clock,t=$('#time'),now=mNow();t.textContent=fmt(now);t.classList.toggle('paused',!c.run);
+  let dirty=false;
+  ['a','b'].forEach(tm=>{const A=S.excl.filter(e=>e.team===tm&&e.m<=now&&now<e.m+e.dur);
+    const b=$(tm==='a'?'#xA':'#xB');b.classList.toggle('on',A.length>0);
+    b.textContent="2' "+ab(tm)+(A.length?' · '+A.map(e=>fmt(e.m+e.dur-now).replace(/^0/,'')).join(' · '):'');});
+  if(c.run)S.excl.forEach(e=>{if(!e.wEnd&&now>=e.m+e.dur){e.wEnd=Math.round(Date.now()-(now-(e.m+e.dur)));dirty=true;}});
+  if(dirty)save();
   const o=open();
   if(o){
     const k=calc(o);$('#el').textContent=sec(k.tot).replace(' s','');
+    const at=onF(o.team,now),df=onF(o.team==='a'?'b':'a',now);$('#rn').textContent='Rapport numérique '+at+'c'+df+' · '+RN[at>df?'sup':at<df?'inf':'ega'];
     const span=Math.max(k.tot,1);
     $('#tl').innerHTML=o.ev.map(e=>`<i style="left:${Math.min(99,(e.m-o.start.m)/span*100)}%;background:var(--${e.k==='TF'?'tf':'cf'})"></i>`).join('');
   }
@@ -378,7 +413,7 @@ function render(){
     $('#nCF').textContent=k.nCF?k.nCF+' tagué'+(k.nCF>1?'s':''):'—';
   }else{
     $('#who').textContent=c.started[c.per]?'Touche l\'équipe qui a le ballon':'Lance le chrono au coup d\'envoi';
-    $('#el').textContent='';$('#tl').innerHTML='';$('#nTF').textContent=$('#nCF').textContent='—';
+    $('#el').textContent='';$('#rn').textContent='';$('#tl').innerHTML='';$('#nTF').textContent=$('#nCF').textContent='—';
   }
   tick();
   if(view==='list')renderList();
@@ -395,10 +430,14 @@ function renderList(){
   const mx=Math.max(20000,...L.map(({p})=>calc(p).tot));
   const segs=k=>k.tf1==null?[[k.tot,'var(--s2)']]:k.cf1==null?[[k.s_tf1,'var(--g1)'],[k.tf1_fin,'var(--g4)']]:k.tf2==null?[[k.s_tf1,'var(--g1)'],[k.tf1_cf,'var(--g2)'],[k.cf_fin,'var(--g3)']]:[[k.s_tf1,'var(--g1)'],[k.tf1_cf,'var(--g2)'],[k.cf_tf2,'var(--g3)'],[k.tf2_fin,'var(--g4)']];
   const lbar=(p,k)=>`<div class="lb">${segs(k).map(([v,c])=>`<span style="width:${v/mx*100}%;background:${c}"></span>`).join('')}${p.ev.map(e=>`<i style="left:${(e.m-p.start.m)/mx*100}%;background:var(--${e.k==='TF'?'tf':'cf'})"></i>`).join('')}</div>`;
+  const X=S.excl.filter(e=>lf==='all'||String(e.per)===lf);
+  $('#xlist').innerHTML=X.length?`<p class="sub" style="margin:4px 0">Exclusions (touche pour supprimer)</p><div class="chips">${X.map(e=>`<button class="chip" data-x="${esc(e.id)}" style="border-color:var(--${e.team})">2' ${esc(ab(e.team))} ${PL[e.per]} ${fmt(e.m)} ✕</button>`).join('')}</div>`:'';
+  $('#xlist').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=S.excl.find(z=>z.id===b.dataset.x);if(!x)return;
+    ask('Supprimer cette exclusion ?','2\' '+ab(x.team)+' à '+fmt(x.m)+'. Les rapports numériques seront recalculés.','Supprimer',()=>{snap();S.excl=S.excl.filter(z=>z!==x);save();render();});};
   $('#plist').innerHTML=L.length?L.map(({p,i})=>{const k=calc(p);
     return `<button class="pi" data-i="${i}"><span class="c" style="background:var(--${p.team})"></span>
-    <span><b>${pid(p)} · ${esc(ab(p.team))} · ${TL[k.ty]}</b>${p.type?'':' <span class="muted">(par défaut)</span>'}<br>
-    <span class="muted num">${PL[p.per]} ${fmt(p.start.m)} · TF ${k.nTF} · CF ${k.nCF}${p.end?'':' · en cours'}</span>${lbar(p,k)}</span>
+    <span><b${k.rn!=='ega'?' style="color:#ff5a5f"':''}>${pid(p)} · ${esc(ab(p.team))} · ${TL[k.ty]}</b><br>
+    <span class="muted num">${PL[p.per]} ${fmt(p.start.m)} · TF ${k.nTF} · CF ${k.nCF}${k.eff!=='6c6'||k.chg?` · <b style="color:var(--ink)">${k.eff} ${RNs[k.rn]}</b>${k.chg?' (excl)':''}`:''}${p.end?'':' · en cours'}</span>${lbar(p,k)}</span>
     <span class="num" style="font-weight:800;text-align:right">${sec(k.tot)}</span></button>`}).join(''):'<p class="muted">Aucune possession taguée.</p>';
 }
 $('#plist').onclick=e=>{const b=e.target.closest('.pi');if(b)editPoss(+b.dataset.i)};
@@ -426,10 +465,10 @@ function editPoss(i){
 
 /* ---- synthèse ---- */
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
-function sel(team,f,ty){return S.poss.filter(p=>p.team===team&&p.end&&(f==='all'||String(p.per)===f)).map(calc).filter(k=>ty==='all'||k.ty===ty);}
+function sel(team,f,ty,rn=sfR){return S.poss.filter(p=>p.team===team&&p.end&&(f==='all'||String(p.per)===f)).map(calc).filter(k=>(ty==='all'||k.ty===ty)&&(rn==='all'||k.rn===rn));}
 function agg(P){
   const W=P.filter(k=>k.tf1!=null),C=P.filter(k=>k.tf2!=null);
-  return {n:P.length,sum:P.reduce((s,k)=>s+k.tot,0),tot:mean(P.map(k=>k.tot)),nTF:W.length,s_tf1:mean(W.map(k=>k.s_tf1)),tf1_fin:mean(W.map(k=>k.tf1_fin)),
+  return {nE:P.filter(k=>k.rn==='ega').length,nS:P.filter(k=>k.rn==='sup').length,nI:P.filter(k=>k.rn==='inf').length,n:P.length,sum:P.reduce((s,k)=>s+k.tot,0),tot:mean(P.map(k=>k.tot)),nTF:W.length,s_tf1:mean(W.map(k=>k.s_tf1)),tf1_fin:mean(W.map(k=>k.tf1_fin)),
     nCF:P.filter(k=>k.cf1!=null).length,nC:C.length,c1:mean(C.map(k=>k.s_tf1)),c2:mean(C.map(k=>k.tf1_cf)),c3:mean(C.map(k=>k.cf_tf2)),c4:mean(C.map(k=>k.tf2_fin))};
 }
 function track(segs,max){
@@ -439,14 +478,15 @@ function renderSyn(){
   chips($('#sf'),sf,k=>{sf=k;renderSyn()});
   chips($('#sfT'),sfT,k=>{sfT=k;renderSyn()},[['both','Les deux'],['a',nm('a')],['b',nm('b')]]);
   chips($('#sfY'),sfY,k=>{sfY=k;renderSyn()},[['all','Tous types'],...TYPES.map(t=>[t,TL[t]])]);
+  chips($('#sfR'),sfR,k=>{sfR=k;renderSyn()},[['all','Tous rapports'],['ega','Égalité'],['sup','Supériorité'],['inf','Infériorité']]);
   const teams=sfT==='both'?['a','b']:[sfT];
   const G={a:agg(sel('a',sf,sfY)),b:agg(sel('b',sf,sfY))};
   if(!teams.some(t=>G[t].n)){$('#syn').innerHTML='<p class="muted">Aucune possession terminée pour ce filtre.</p>';return;}
   const allSum=agg(sel('a',sf,'all')).sum+agg(sel('b',sf,'all')).sum||1;
-  const rows=[['Possessions',y=>y.n],['Possession moyenne',y=>sec(y.tot)],['Temps total',y=>fmt(y.sum)],['Part du temps',y=>Math.round(y.sum/allSum*100)+' %'],
+  const rows=[['Possessions',y=>y.n],['· en égalité',y=>y.nE],['· en supériorité',y=>y.nS],['· en infériorité',y=>y.nI],['Possession moyenne',y=>sec(y.tot)],['Temps total',y=>fmt(y.sum)],['Part du temps',y=>Math.round(y.sum/allSum*100)+' %'],
     ['Début → TF1',y=>sec(y.s_tf1)],['TF1 → fin',y=>sec(y.tf1_fin)],['Sans temps fort',y=>y.n-y.nTF],['Avec coup franc',y=>y.nCF],
     ['TF1 → CF',y=>sec(y.c2)],['CF → TF2',y=>sec(y.c3)],['TF2 → fin',y=>sec(y.c4)]];
-  let h=`<div class="ts"><div class="hd"><b>Moyennes</b><span class="muted">${sfY==='all'?'tous types':TL[sfY]} · ${sf==='all'?'match':PL[sf]}</span></div>
+  let h=`<div class="ts"><div class="hd"><b>Moyennes</b><span class="muted">${sfY==='all'?'tous types':TL[sfY]} · ${sfR==='all'?'tous rapports':RN[sfR].toLowerCase()} · ${sf==='all'?'match':PL[sf]}</span></div>
   <table class="avg num"><tr><th></th>${teams.map(t=>`<th><span class="tn" style="background:var(--${t});color:var(--${t}i)">${esc(ab(t))}</span></th>`).join('')}</tr>
   ${rows.map(([l,f])=>`<tr><td>${l}</td>${teams.map(t=>`<td>${G[t].n?f(G[t]):'—'}</td>`).join('')}</tr>`).join('')}</table>
   <p class="muted" style="margin:6px 0 0">Les temps TF1 → CF, CF → TF2 et TF2 → fin sont la moyenne des possessions qui ont la chaîne complète TF1, CF, TF2.</p></div>
@@ -482,21 +522,24 @@ const line=(a,sep)=>a.map(v=>q(v,sep)).join(sep);
 const s1=ms=>ms==null?'':(ms/1000).toFixed(1);
 function csvDartfish(){
   const k0=S.clock.kick||Date.now(),pos=w=>Math.max(0,Math.round(w-k0));
-  const H=['Nom','Position','Durée:','id','période','équipe','utilisation','chrono','possession (s)','début-TF1 (s)','TF1-CF (s)','CF-TF2 (s)','TF2-fin (s)','TF1-fin (s)','temps forts','coups francs','match'];
-  const R=[],title=S.match.title||'';
-  Object.entries(S.clock.started).forEach(([p,w])=>R.push({w,r:['Début ('+p+')',pos(w),0,'',PL[p],'','',fmt(off(+p)),'','','','','','','','',title]}));
+  const H=['Nom','Position','Durée:','id','période','équipe','utilisation','rapport numérique','effectifs','chrono','possession (s)','début-TF1 (s)','TF1-CF (s)','CF-TF2 (s)','TF2-fin (s)','TF1-fin (s)','temps forts','coups francs','exclusion','match'];
+  const R=[],title=S.match.title||'',row=(w,o)=>R.push({w,r:H.map(h=>o[h]??'')});
+  Object.entries(S.clock.started).forEach(([p,w])=>row(w,{'Nom':'Début ('+p+')','Position':pos(w),'Durée:':0,'période':PL[p],'chrono':fmt(off(+p)),'match':title}));
   S.poss.filter(p=>p.end).forEach(p=>{const k=calc(p),A=ab(p.team);
-    R.push({w:p.start.w,r:[A+' '+TL[k.ty],pos(p.start.w),Math.max(0,Math.round(p.end.w-p.start.w)),pid(p),PL[p.per],A,TL[k.ty],fmt(p.start.m),s1(k.tot),s1(k.s_tf1),s1(k.tf1_cf),s1(k.cf_tf2),s1(k.tf2_fin),s1(k.tf1_fin),k.nTF,k.nCF,title]});
-    if($('#xMk').checked)p.ev.forEach(e=>R.push({w:e.w,r:[A+(e.k==='TF'?' temps fort':' coup franc'),pos(e.w),0,pid(p),PL[p.per],A,TL[k.ty],fmt(e.m),'','','','','','','','',title]}));
+    const base={'id':pid(p),'période':PL[p.per],'équipe':A,'utilisation':TL[k.ty],'rapport numérique':RN[k.rn],'effectifs':k.eff,'match':title};
+    row(p.start.w,{...base,'Nom':A+' '+TL[k.ty],'Position':pos(p.start.w),'Durée:':Math.max(0,Math.round(p.end.w-p.start.w)),'chrono':fmt(p.start.m),
+      'possession (s)':s1(k.tot),'début-TF1 (s)':s1(k.s_tf1),'TF1-CF (s)':s1(k.tf1_cf),'CF-TF2 (s)':s1(k.cf_tf2),'TF2-fin (s)':s1(k.tf2_fin),'TF1-fin (s)':s1(k.tf1_fin),'temps forts':k.nTF,'coups francs':k.nCF});
+    if($('#xMk').checked)p.ev.forEach(e=>row(e.w,{...base,'Nom':A+(e.k==='TF'?' temps fort':' coup franc'),'Position':pos(e.w),'Durée:':0,'chrono':fmt(e.m)}));
   });
+  S.excl.forEach(e=>{const A=ab(e.team);row(e.w,{'Nom':"2' "+A,'Position':pos(e.w),'Durée:':Math.round(e.wEnd?e.wEnd-e.w:e.dur),'période':PL[e.per],'équipe':A,'chrono':fmt(e.m),'exclusion':"2' "+A,'match':title});});
   R.sort((x,y)=>x.w-y.w);
   return '﻿'+[H,...R.map(x=>x.r)].map(r=>line(r,',')).join('\r\n')+'\r\n';
 }
 function csvExcel(){
   const c=ms=>ms==null?'':(ms/1000).toFixed(1).replace('.',',');
-  const H=['ID','Match','Mi-temps','Équipe','Utilisation','Début (chrono)','Fin (chrono)','Possession (s)','Début→TF1 (s)','TF1→fin (s)','TF1→CF (s)','CF→TF2 (s)','TF2→fin (s)','CF→fin sans TF2 (s)','Nb temps forts','Nb coups francs','Type par défaut','Position vidéo (ms)'];
+  const H=['ID','Match','Mi-temps','Équipe','Utilisation','Rapport numérique','Effectifs','Changement de rapport','Début (chrono)','Fin (chrono)','Possession (s)','Début→TF1 (s)','TF1→fin (s)','TF1→CF (s)','CF→TF2 (s)','TF2→fin (s)','CF→fin sans TF2 (s)','Nb temps forts','Nb coups francs','Type par défaut','Position vidéo (ms)'];
   const k0=S.clock.kick||0;
-  const R=S.poss.filter(p=>p.end).map(p=>{const k=calc(p);return [pid(p),S.match.title,PL[p.per],nm(p.team),TL[k.ty],fmt(p.start.m),fmt(p.end.m),c(k.tot),c(k.s_tf1),c(k.tf1_fin),c(k.tf1_cf),c(k.cf_tf2),c(k.tf2_fin),c(k.cf_fin),k.nTF,k.nCF,p.type?'non':'oui',Math.round(p.start.w-k0)]});
+  const R=S.poss.filter(p=>p.end).map(p=>{const k=calc(p);return [pid(p),S.match.title,PL[p.per],nm(p.team),TL[k.ty],RN[k.rn],k.eff,k.chg?'oui':'non',fmt(p.start.m),fmt(p.end.m),c(k.tot),c(k.s_tf1),c(k.tf1_fin),c(k.tf1_cf),c(k.cf_tf2),c(k.tf2_fin),c(k.cf_fin),k.nTF,k.nCF,p.type?'non':'oui',Math.round(p.start.w-k0)]});
   return '﻿'+[H,...R].map(r=>line(r,';')).join('\r\n')+'\r\n';
 }
 const fname=ext=>((S.match.title||(ab('a')+'-'+ab('b')))+' possessions').replace(/[\\/:*?"<>|]+/g,'-').trim()+ext;
@@ -571,7 +614,7 @@ function buildPdf(){
   const G1='#5cc8ff',G2='#ffd23f',G3='#ff8a3d',G4='#b9c6dc';
   const sx=ms=>ms==null?'-':(ms/1000).toFixed(1).replace('.',',')+' s';
   const teams=sfT==='both'?['a','b']:[sfT], types=sfY==='all'?TYPES:[sfY];
-  const scope=(sfY==='all'?'tous types':TL[sfY])+' · '+(sf==='all'?'match complet':PL[sf]);
+  const scope=(sfY==='all'?'tous types':TL[sfY])+' · '+(sfR==='all'?'tous rapports':RN[sfR].toLowerCase())+' · '+(sf==='all'?'match complet':PL[sf]);
   const col=t=>S.match[t].col, inkOn=t=>lum(col(t))>.4?NAVY:'#ffffff';
   let y=0;
   const head=()=>{d.setFillColor(NAVY);d.rect(0,0,W,24,'F');d.setTextColor('#ffffff');d.setFont('helvetica','bold');d.setFontSize(16);
@@ -591,7 +634,7 @@ function buildPdf(){
   y+=31;
   // tableau des moyennes
   d.setTextColor(NAVY);d.setFont('helvetica','bold');d.setFontSize(12);d.text('Moyennes',M,y);y+=3;
-  const rows=[['Possessions',g=>String(g.n)],['Possession moyenne',g=>sx(g.tot)],['Temps total',g=>fmt(g.sum)],['Part du temps',g=>Math.round(g.sum/allSum*100)+' %'],
+  const rows=[['Possessions',g=>String(g.n)],['   en égalité',g=>String(g.nE)],['   en supériorité',g=>String(g.nS)],['   en infériorité',g=>String(g.nI)],['Possession moyenne',g=>sx(g.tot)],['Temps total',g=>fmt(g.sum)],['Part du temps',g=>Math.round(g.sum/allSum*100)+' %'],
     ['Début > TF1',g=>sx(g.s_tf1)],['TF1 > fin',g=>sx(g.tf1_fin)],['Sans temps fort',g=>String(g.n-g.nTF)],['Avec coup franc',g=>String(g.nCF)],
     ['TF1 > CF (chaîne complète)',g=>sx(g.c2)],['CF > TF2 (chaîne complète)',g=>sx(g.c3)],['TF2 > fin (chaîne complète)',g=>sx(g.c4)]];
   const cx=teams.map((t,i)=>M+CW-(teams.length-1-i)*34-30);
@@ -681,7 +724,9 @@ function demo(){
     const st={m:Math.round(m),w:Math.round(w)};const P=(x)=>({m:Math.round(m+x*1000),w:Math.round(w+x*1000+(pauseAt!=null&&x>pauseAt?pauseLen*1000:0))});
     N.poss.push({id:++N.seq,team,per,type,start:st,end:P(dur),ev:ev.map(([k,x])=>({k,...P(x)}))});
     m+=dur*1000;w+=dur*1000+(pauseAt!=null?pauseLen*1000:0);team=team==='a'?'b':'a';
+    return st.m;
   };
+  const XS=[];const ex=(t,x)=>XS.push([t,Math.round(x)]);
   // possessions 1 à 12 : un exemple de chaque cas
   add('CA',6,[['TF',3]]);
   add('ER',9,[['TF',4]]);
@@ -695,6 +740,21 @@ function demo(){
   add('MB',25,[['TF',8]],12,60);
   add('R',35,[['TF',15],['TF',24]]);
   add('ER',24,[['TF',4],['CF',8],['TF',11],['CF',15],['TF',18]]);
+  // possessions 13 à 26 : les cas d'exclusion
+  let t0=add('MB',20,[['TF',5],['CF',9],['TF',12]]);ex('b',t0+9000);   // P013 FRA : 2' DEN sur le coup franc
+  add('R',35,[['TF',15]]);                                             // P014 DEN en infériorité
+  add('ER',15,[['TF',4]]);                                             // P015 FRA en supériorité
+  add('CA',6,[['TF',3]]);                                              // P016 DEN en infériorité
+  add('R',30,[['TF',12],['CF',18],['TF',22]]);                         // P017 FRA en supériorité
+  add('MB',30,[['TF',6]]);                                             // P018 DEN : fin du 2' pendant la possession
+  add(null,30,[['TF',14]]);                                            // P019 FRA retour à égalité
+  t0=add('MB',22,[['TF',5],['CF',8],['TF',12]]);ex('b',t0+8000);       // P020 DEN : 2' DEN, infériorité en cours
+  t0=add('R',30,[['TF',10]]);ex('b',t0+20000);                         // P021 FRA : 2e 2' DEN, 6c4
+  add('ER',15,[['TF',5]]);                                             // P022 DEN en 4c6
+  t0=add('R',35,[['TF',12]]);ex('a',t0+5000);                          // P023 FRA : 2' FRA, 5c4
+  add('MB',25,[['TF',6],['CF',10],['TF',14]]);                         // P024 DEN
+  add('R',30,[['TF',12]],10,60);                                       // P025 FRA : temps mort pendant les exclusions
+  add('CA',5,[]);                                                      // P026 DEN
   const rand=end=>{
     while(m<end){
       const x=rnd(),ty=x<.12?'CA':x<.37?'MB':x<.52?'ER':'R';
@@ -711,6 +771,9 @@ function demo(){
   // mi-temps : 15 min de pause vidéo
   per=2;m=30*60000;w+=15*60000;N.clock.started[2]=Math.round(w);team='b';
   rand(60*60000);
+  const m2w=x=>{const q=N.poss.find(p=>p.start.m<=x&&x<=p.end.m)||N.poss[N.poss.length-1];const f=(x-q.start.m)/Math.max(1,q.end.m-q.start.m);return Math.round(q.start.w+f*(q.end.w-q.start.w));};
+  [...XS,['a',1200000],['b',1230000],['b',2700000],['a',3150000]].forEach(([t,x],i)=>
+    N.excl.push({id:'x'+i,team:t,per:x<1800000?1:2,dur:XD,m:x,w:m2w(x),wEnd:m2w(x+XD)}));
   N.clock.per=2;N.clock.base=60*60000;N.clock.run=false;
   return N;
 }
@@ -720,6 +783,7 @@ $('#demo').onclick=()=>ask('Charger le match test ?','Il est ajouté à « Mes m
 $('#go').onclick=go;$('#endPer').onclick=endPer;$('#time').onclick=askTime;
 $('#per').onclick=()=>{if(S.clock.run){toast('Mets d\'abord en PAUSE');return;}askTime();};
 $$('[data-adj]').forEach(b=>b.onclick=()=>adj(+b.dataset.adj));
+$('#xA').onclick=()=>addExcl('a');$('#xB').onclick=()=>addExcl('b');
 $('#tA').onclick=()=>startPoss('a');$('#tB').onclick=()=>startPoss('b');
 $$('.ty').forEach(b=>b.onclick=()=>setType(b.dataset.ty));
 $('#bTF').onclick=()=>addEv('TF');$('#bCF').onclick=()=>addEv('CF');
